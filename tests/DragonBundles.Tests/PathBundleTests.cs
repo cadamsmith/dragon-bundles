@@ -115,7 +115,7 @@ public class PathBundleTests(PathBundleFixture fixture) : IClassFixture<PathBund
         using JsonDocument doc = JsonDocument.Parse(await map.Content.ReadAsStringAsync());
         Assert.Equal("jquery", doc.RootElement.GetProperty("file").GetString());
         string[] sources = [.. doc.RootElement.GetProperty("sources").EnumerateArray().Select(e => e.GetString()!)];
-        Assert.Equal(["/Scripts/jquery.js", "/Scripts/app.js"], sources);
+        Assert.Equal(["../Scripts/jquery.js", "../Scripts/app.js"], sources);  // relative to /bundles/jquery.map
     }
 
     [Fact]

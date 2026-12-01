@@ -7,6 +7,7 @@
     <File Path="SECURITY.md" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/CoreSite/CoreSite.csproj" />
     <Project Path="samples/Mvc5Site/Mvc5Site.csproj" />
   </Folder>
   <Folder Name="/src/">

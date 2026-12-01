@@ -1,3 +1,5 @@
 document.addEventListener("DOMContentLoaded", function () {
-    console.log(greet("dragon"));
+    // The browser checks (eng/e2e) read this to know the bundle ran.
+    window.dragonReady = greet("dragon");
+    console.log(window.dragonReady);
 });

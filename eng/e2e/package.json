@@ -1,0 +1,12 @@
+{
+  "name": "dragon-bundles-e2e",
+  "private": true,
+  "description": "Browser checks for the samples (see docs/testing.md). Not published.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

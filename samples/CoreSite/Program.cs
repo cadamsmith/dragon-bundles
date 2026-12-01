@@ -1,0 +1,28 @@
+using DragonBundles;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllersWithViews();
+builder.Services.AddBundling();
+
+WebApplication app = builder.Build();
+
+// Optional, to run the site under a virtual directory: --PathBase=/coreapp
+string? pathBase = app.Configuration["PathBase"];
+if (!string.IsNullOrEmpty(pathBase))
+{
+    app.UsePathBase(pathBase);
+}
+
+// The same registrations as samples/Mvc5Site/Global.asax.cs, word for word (minus the net48-only ordering and
+// .min demos).
+app.UseBundling(bundles => bundles
+    .AddStyleBundle("site", "~/Content/css/base.css", "~/Content/css/layout.css")
+    .AddScriptBundle("app", "~/Scripts/utils.js", "~/Scripts/app.js")
+    .AddStyleBundle("~/Content/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
+    .AddStyleBundle("~/bundles/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
+    .AddScriptBundle("~/bundles/legacy", "~/Scripts/utils.js", "~/Scripts/app.js"));
+
+app.UseRouting();
+app.MapControllerRoute("Default", "{controller=Home}/{action=Index}");
+
+app.Run();

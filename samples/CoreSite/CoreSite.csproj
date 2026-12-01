@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The ASP.NET Core counterpart of samples/Mvc5Site: the same bundles, registered with the same names and served at
+    the same URLs. Test/demo only, never packed. See docs/migration-walkthrough.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DragonBundles\DragonBundles.csproj" />
+  </ItemGroup>
+
+</Project>

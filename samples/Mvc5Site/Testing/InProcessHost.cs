@@ -87,6 +87,9 @@ namespace Mvc5Site.Testing
             }
         }
 
+        /// <summary>Asks ASP.NET to shut this application down (its AppDomain unloads once idle).</summary>
+        public void Shutdown() => HostingEnvironment.InitiateShutdown();
+
         /// <summary>How many times the bundle's transform pipeline ran since <see cref="StartCountingBuilds"/>.</summary>
         public int BuildCount(string bundleVirtualPath) => CountingTransform.Get(bundleVirtualPath);
 

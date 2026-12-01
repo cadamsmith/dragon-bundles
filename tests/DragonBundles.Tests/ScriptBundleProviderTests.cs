@@ -299,8 +299,9 @@ public class ScriptBundleProviderTests : IDisposable
 
         using JsonDocument doc = JsonDocument.Parse(ReadFileInfo(provider.GetFileInfo("/bundles/js/app.min.js.map")));
         List<string> sources = [.. doc.RootElement.GetProperty("sources").EnumerateArray().Select(s => s.GetString()!)];
-        Assert.Contains("/js/a.js", sources);
-        Assert.Contains("/js/b.js", sources);
+        // Relative to the map at /bundles/js/app.min.js.map, so they resolve under a PathBase too.
+        Assert.Contains("../../js/a.js", sources);
+        Assert.Contains("../../js/b.js", sources);
     }
 
     [Fact]
@@ -324,11 +325,11 @@ public class ScriptBundleProviderTests : IDisposable
         Segment first = segments[0];
         Assert.Equal(0, first.GenLine);
         Assert.Equal(0, first.GenCol);
-        Assert.Equal("/js/a.js", sources[first.SrcIndex]);
+        Assert.Equal("../../js/a.js", sources[first.SrcIndex]);
         Assert.Equal(0, first.SrcLine);
 
-        int aGenLine = segments.First(s => sources[s.SrcIndex] == "/js/a.js").GenLine;
-        int bGenLine = segments.First(s => sources[s.SrcIndex] == "/js/b.js").GenLine;
+        int aGenLine = segments.First(s => sources[s.SrcIndex] == "../../js/a.js").GenLine;
+        int bGenLine = segments.First(s => sources[s.SrcIndex] == "../../js/b.js").GenLine;
         Assert.Contains("alpha", generatedLines[aGenLine]);
         Assert.Contains("beta", generatedLines[bGenLine]);
         Assert.True(aGenLine < bGenLine);

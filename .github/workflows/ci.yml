@@ -71,3 +71,48 @@ jobs:
         run: |
           dotnet build samples/Mvc5Site/Mvc5Site.csproj --configuration Release -p:ContinuousIntegrationBuild=true -p:MvcVersion=5.0.0
           ./eng/precompile-mvc5-sample.ps1
+
+  # Real hosts and a real browser: samples/Mvc5Site in IIS (integrated pipeline, at a root and under a virtual
+  # directory) and samples/CoreSite on Kestrel (at a root and under a PathBase), checked in headless Chromium by
+  # eng/e2e/check.mjs. See docs/testing.md.
+  e2e-browser:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Build
+        run: dotnet build --configuration Release -p:ContinuousIntegrationBuild=true
+
+      - name: Host the MVC 5 sample in IIS
+        shell: pwsh
+        run: ./eng/e2e/start-iis.ps1
+
+      - name: Run the ASP.NET Core sample on Kestrel
+        shell: pwsh
+        run: ./eng/e2e/start-core.ps1
+
+      - name: Install Playwright
+        working-directory: eng/e2e
+        run: |
+          npm ci
+          npx playwright install chromium
+
+      - name: Browser checks
+        working-directory: eng/e2e
+        env:
+          E2E_TARGETS: '[{"name":"iis","url":"http://localhost:8080/"},{"name":"iis-vdir","url":"http://localhost:8081/legacyapp/"},{"name":"core","url":"http://localhost:5080/"},{"name":"core-pathbase","url":"http://localhost:5081/coreapp/"}]'
+        run: node check.mjs
+
