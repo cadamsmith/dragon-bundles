@@ -10,7 +10,7 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 | End-to-end HTTP, ASP.NET Core | `BundlingIntegrationTests` (`TestServer`) | net8.0, net10.0 | URLs, content types, served bytes |
 | Unit tests, classic ASP.NET | `tests/DragonBundles.Tests/SystemWeb/` | net48 (Windows) | transforms, registration, source-map handler, tag format |
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |
-| View precompilation, classic ASP.NET | `samples/Mvc5Site` + `eng/precompile-mvc5-sample.ps1` | Windows CI | views that don't compile against the public API with an old C# compiler |
+| View precompilation, classic ASP.NET | `samples/Mvc5Site` + `eng/precompile-mvc5-sample.ps1` | Windows CI, at MVC 5.3.0 and at the 5.0.0 floor | views that don't compile against the public API with an old C# compiler, or against the oldest supported MVC |
 
 ## samples/Mvc5Site
 
@@ -22,6 +22,10 @@ renders them with `@Html.StyleBundle` / `@Html.ScriptBundle`. It is an SDK-style
 `Web.config` deliberately registers **no Roslyn CodeDom provider**. Views therefore compile with the C# 5 compiler
 that ships with .NET Framework, the oldest one a legacy app can use. If the public API compiles there, it compiles
 everywhere. See [ADR 0001](decisions/0001-net48-public-api-uses-classic-extension-methods.md) for why this matters.
+
+The sample's MVC version is the `MvcVersion` property (default 5.3.0). CI builds it a second time with
+`-p:MvcVersion=5.0.0`, the library's floor ([ADR 0003](decisions/0003-net48-dependency-floors.md)). The precompile
+script works on a temp copy of the site and points its `System.Web.Mvc` binding redirect at the version in `bin`.
 
 To run the precompile check yourself on Windows:
 

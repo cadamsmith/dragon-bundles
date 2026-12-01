@@ -141,3 +141,7 @@ from the code it explains.
 ### target frameworks
 
 `net8.0;net10.0;net48`. The ASP.NET Core implementation compiles for both `net8.0` and `net10.0` from the same source; ASP.NET Core types come from the versionless `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (net8.0 + net10.0). System.Web types come from `Microsoft.AspNet.Web.Optimization` and `Microsoft.AspNet.Mvc` NuGet packages (net48 only). `Microsoft.NETFramework.ReferenceAssemblies` enables cross-compilation of the net48 target on Mac.
+
+The net48 package references are **floors** consumers inherit (MVC 5.0.0, Web.Optimization 1.1.3, Newtonsoft.Json
+13.0.1, the last only to lift WebGrease's vulnerable transitive 5.0.4). Don't raise them, and don't accept Dependabot
+bumps for them; Dependabot is configured to ignore them ([ADR 0003](docs/decisions/0003-net48-dependency-floors.md)).

@@ -236,4 +236,4 @@ With both off, tags are exactly what `@Styles.Render` / `@Scripts.Render` emit
 |---|---|
 | `net8.0` | .NET 8, ASP.NET Core |
 | `net10.0` | .NET 10, ASP.NET Core |
-| `net48` | .NET Framework 4.8, ASP.NET MVC 5 |
+| `net48` | .NET Framework 4.8, ASP.NET MVC 5.0 or later, System.Web.Optimization 1.1.3 or later |

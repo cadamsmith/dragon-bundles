@@ -13,6 +13,12 @@ updates:
     commit-message:
       prefix: 'chore'
       include: 'scope'
+    # Deliberately low floors for consumers of the net48 target: raising them forces upgrades on legacy apps.
+    # See docs/decisions/0003-net48-dependency-floors.md. Security fixes still come through Dependabot alerts.
+    ignore:
+      - dependency-name: 'Microsoft.AspNet.Mvc'
+      - dependency-name: 'Microsoft.AspNet.Web.Optimization'
+      - dependency-name: 'Newtonsoft.Json'
 
   - package-ecosystem: github-actions
     directory: /
