@@ -68,10 +68,23 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
   working.
 - To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](#tag-attributes)).
 
-Not supported: `{version}` tokens and `IncludeDirectory`; list the files explicitly instead. Mind the order: on
-classic ASP.NET, System.Web's own ordering rules still apply (`BundleCollection.FileSetOrderList` moves files like
-`jquery*` and `reset.css` first), while ASP.NET Core bundles files exactly in the order you list them. List them in the
-order the legacy app actually served.
+Not supported: `{version}` tokens and `IncludeDirectory`; list the files explicitly instead.
+
+Two System.Web behaviours can make the same registration serve different bytes on the two targets:
+
+- **Order.** On classic ASP.NET, System.Web reorders known files (`jquery*`, `modernizr*`, `reset.css`,
+  `normalize.css`... go first). ASP.NET Core bundles exactly in the listed order. Turn the reordering off so both match:
+
+  ```csharp
+  BundleTable.Bundles.ConfigureBundling(o => o.PreserveFileOrder = true);   // before registering bundles
+  ```
+
+- **`.min` files.** In release mode, a listed `lib.js` with a `lib.min.js` next to it is served from `lib.min.js` on
+  classic ASP.NET. ASP.NET Core serves the file you list, so list `lib.min.js` explicitly if that's what was served.
+
+The safe order of moves: on the legacy app, list files in the order System.Web served them, list the `.min.js` files it
+substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move to ASP.NET Core with the same
+registrations.
 
 ## feature parity
 

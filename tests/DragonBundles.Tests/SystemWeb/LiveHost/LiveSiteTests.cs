@@ -109,4 +109,38 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.StartsWith("application/json", map.Headers["Content-Type"], StringComparison.Ordinal);
         Assert.Contains("/Scripts/utils.js", map.Text);
     }
+
+    // #93: same files, same listed order (app.js, then jquery-1.0.0.js).
+    [Fact]
+    public void ByDefault_SystemWebMovesJQueryFirst()
+    {
+        HostResponse bundle = site.Host.Get("/bundles/reordered");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.StartsWith("var jqueryLoaded", bundle.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithPreserveFileOrder_TheListedOrderIsServed()
+    {
+        HostResponse bundle = site.Host.Get("/bundles/ordered");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.StartsWith("document.addEventListener", bundle.Text, StringComparison.Ordinal);
+        Assert.True(
+            bundle.Text.IndexOf("document.addEventListener", StringComparison.Ordinal) < bundle.Text.IndexOf("jqueryLoaded", StringComparison.Ordinal));
+    }
+
+    // Documents a System.Web behaviour migrations must know about: with optimizations on, a listed "lib.js" that
+    // has a "lib.min.js" next to it is served from lib.min.js (BundleCollection.FileExtensionReplacementList).
+    // ASP.NET Core serves the file that is listed. See README "migrating" and ADR 0008.
+    [Fact]
+    public void InReleaseMode_SystemWebServesTheMinFileNextToAListedFile()
+    {
+        HostResponse bundle = site.Host.Get("/bundles/lib");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.Contains("\"min\"", bundle.Text);
+        Assert.DoesNotContain("\"full\"", bundle.Text);
+    }
 }

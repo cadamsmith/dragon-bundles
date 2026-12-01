@@ -193,4 +193,48 @@ public class BundleCollectionExtensionsTests
     [InlineData("~/bundles/a?b")]
     public void AddScriptBundle_WithAnUnusablePath_Throws(string path) =>
         Assert.Throws<ArgumentException>(() => MakeBundles().AddScriptBundle(path, "~/Scripts/a.js"));
+
+    [Fact]
+    public void ByDefault_BundlesKeepSystemWebsOrderer()
+    {
+        BundleCollection bundles = MakeBundles();
+
+        bundles.AddScriptBundle("app", "~/Scripts/app.js").AddStyleBundle("site", "~/Content/site.css");
+
+        Assert.IsNotType<ListedOrderOrderer>(bundles.GetBundleFor("~/bundles/js/app").Orderer);
+        Assert.IsNotType<ListedOrderOrderer>(bundles.GetBundleFor("~/bundles/css/site").Orderer);
+    }
+
+    [Fact]
+    public void PreserveFileOrder_GivesLaterBundlesTheListedOrderOrderer()
+    {
+        BundleCollection bundles = MakeBundles();
+
+        bundles
+            .AddScriptBundle("before", "~/Scripts/app.js")
+            .ConfigureBundling(o => o.PreserveFileOrder = true)
+            .AddScriptBundle("after", "~/Scripts/app.js")
+            .AddStyleBundle("site", "~/Content/site.css");
+
+        Assert.IsNotType<ListedOrderOrderer>(bundles.GetBundleFor("~/bundles/js/before").Orderer);
+        Assert.IsType<ListedOrderOrderer>(bundles.GetBundleFor("~/bundles/js/after").Orderer);
+        Assert.IsType<ListedOrderOrderer>(bundles.GetBundleFor("~/bundles/css/site").Orderer);
+    }
+
+    [Fact]
+    public void ListedOrderOrderer_ReturnsFilesAsListed()
+    {
+        BundleFile[] files =
+        [
+            new("~/Scripts/app.js", new StubFile("/Scripts/app.js")),
+            new("~/Scripts/jquery-3.7.1.js", new StubFile("/Scripts/jquery-3.7.1.js")),
+        ];
+
+        Assert.Equal(files, ListedOrderOrderer.Instance.OrderFiles(null!, files));
+    }
+
+    sealed class StubFile(string virtualPath) : System.Web.Hosting.VirtualFile(virtualPath)
+    {
+        public override Stream Open() => new MemoryStream();
+    }
 }

@@ -29,4 +29,12 @@ public sealed class BundlingOptions
     /// same markup.
     /// </remarks>
     public bool EmitDataBundle { get; set; } = true;
+
+    /// <summary>
+    /// classic ASP.NET only: bundle files in exactly the order they are listed. Default <see langword="false"/>, which
+    /// keeps System.Web.Optimization's own ordering (<c>BundleCollection.FileSetOrderList</c> moves files such as
+    /// <c>jquery*</c> and <c>reset.css</c> first). ASP.NET Core always uses the listed order, so turning this on makes
+    /// the two targets bundle the same files the same way. Applies to bundles registered after it is set.
+    /// </summary>
+    public bool PreserveFileOrder { get; set; }
 }
