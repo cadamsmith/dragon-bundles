@@ -95,7 +95,7 @@ public class PathBundleTests(PathBundleFixture fixture) : IClassFixture<PathBund
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/css", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
-        Assert.Contains("url(/Content/img/bg.png)", await response.Content.ReadAsStringAsync());
+        Assert.Contains("url(img/bg.png)", await response.Content.ReadAsStringAsync()); // relative to /Content/css
     }
 
     [Fact]

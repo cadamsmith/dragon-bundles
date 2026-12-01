@@ -1,0 +1,42 @@
+# 0007: tags honour PathBase; CSS urls are rebased relative to the bundle
+
+## Context
+
+An ASP.NET Core app under a virtual directory or `UsePathBase("/myapp")` serves everything one level down (#92). Two
+things broke there:
+
+1. The tag helpers rendered root-relative URLs (`/bundles/js/app.min.js`), so every bundle 404'd. In Development the
+   per-file tags (`/js/a.js`) did too. Serving was fine: the static file middleware matches `Request.Path`, which
+   already excludes `PathBase`.
+2. CSS rebasing rewrote relative `url()`s to root-absolute paths (`url(/css/img/bg.png)`), so a bundle that *was*
+   found still pointed its images and fonts at the site root. The PathBase can't be baked in when the bundle is
+   built: it is a property of each request, and one app can be reached under several.
+
+Legacy IIS apps commonly run under a virtual directory, so this hit the apps the library is for. On net48,
+`Styles.Url` and `CssRewriteUrlTransform` already resolve `~` against the application path, so the two targets
+disagreed.
+
+## Decision
+
+- `StyleTagHelper` / `ScriptTagHelper` take Razor's `[ViewContext]` and prefix `Request.PathBase` to every URL they
+  render: bundle and per-file tags, plain names and path bundles. Without a view context (unit tests), the prefix is
+  empty.
+- CSS `url()`s are rewritten **relative to the bundle's own URL**: `url(img/bg.png)` in `/css/site.css`, bundled at
+  `/bundles/css/site.min.css`, becomes `url(../../css/img/bg.png)`. The browser resolves it against the bundle's URL,
+  so it lands on the right file under any PathBase, or none. URLs the source wrote as root-absolute, protocol-relative,
+  with a scheme, or as a fragment are still left exactly as written.
+
+## Consequences
+
+- An app under a PathBase works with no configuration.
+- Minified CSS now contains `../`-relative URLs instead of root-absolute ones. They resolve to the same files at the
+  root, so the change is invisible unless something parses the bundle text.
+- A source CSS file that hard-codes a root-absolute `url(/img/x.png)` still points at the site root under a PathBase.
+  That is the author's URL and is left alone, as in Development.
+- Tests: `PathBaseTests` (TestServer behind `UsePathBase("/myapp")`: tags carry the prefix, the bundle is served, and
+  the image URL inside it, resolved as a browser would, is served under `/myapp/`) and
+  `StyleBundleProviderTests.MakeRelative_*` (each relative URL resolves back to its target).
+
+## Date
+
+2026-12-01
