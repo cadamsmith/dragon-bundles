@@ -23,18 +23,22 @@ public static class HtmlHelperExtensions
     static IHtmlString Render(string virtualPath, string name, bool css)
     {
         Bundle bundle = BundleTable.Bundles.GetBundleFor(virtualPath);
+        BundlingOptions options = BundleCollectionExtensions.GetOptions(BundleTable.Bundles);
 
         // When optimizations are off (debug), System.Web serves individual unbundled files, so there
         // is no single bundle to hash — fall back to the framework's per-file rendering with no SRI.
-        // Mirrors the ASP.NET Core tag helpers' Development branch.
-        if (bundle is null || !BundleTable.EnableOptimizations)
+        // With every optional attribute turned off, the framework's own tag is exactly what we want
+        // too, and skipping the hash saves work (docs/decisions/0002-optional-tag-attributes.md).
+        if (bundle is null || !BundleTable.EnableOptimizations || (!options.EmitIntegrity && !options.EmitDataBundle))
         {
             return css ? Styles.Render(virtualPath) : Scripts.Render(virtualPath);
         }
 
-        string integrity = ComputeIntegrity(bundle, virtualPath);
+        string integrity = options.EmitIntegrity ? ComputeIntegrity(bundle, virtualPath) : string.Empty;
         string url = (css ? Styles.Url(virtualPath) : Scripts.Url(virtualPath)).ToHtmlString();
-        return new MvcHtmlString(css ? BuildLinkTag(url, integrity, name) : BuildScriptTag(url, integrity, name));
+        return new MvcHtmlString(css
+            ? BundleTags.Link(url, integrity, name, options)
+            : BundleTags.Script(url, integrity, name, options));
     }
 
     // Hashes the post-transform bundle content — the exact bytes the bundle handler serves, including
@@ -45,11 +49,4 @@ public static class HtmlHelperExtensions
         BundleResponse response = bundle.GenerateBundleResponse(context);
         return SriHash.Compute(response.Content);
     }
-
-    // Attribute shape matches the ASP.NET Core tag helpers for parity.
-    internal static string BuildLinkTag(string url, string integrity, string name) =>
-        $"<link rel=\"stylesheet\" href=\"{url}\" integrity=\"{integrity}\" crossorigin=\"anonymous\" data-bundle=\"{name}\" />";
-
-    internal static string BuildScriptTag(string url, string integrity, string name) =>
-        $"<script src=\"{url}\" integrity=\"{integrity}\" crossorigin=\"anonymous\" data-bundle=\"{name}\"></script>";
 }

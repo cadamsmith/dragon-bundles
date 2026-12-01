@@ -9,3 +9,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | # | Decision |
 |---|---|
 | [0001](0001-net48-public-api-uses-classic-extension-methods.md) | The net48 public API uses classic `this` extension methods, not C# 14 `extension` blocks |
+| [0002](0002-optional-tag-attributes.md) | Optional `integrity`/`crossorigin`/`data-bundle`; the plain format matches System.Web.Optimization |

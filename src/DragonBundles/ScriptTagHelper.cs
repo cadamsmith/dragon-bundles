@@ -15,6 +15,7 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
         ScriptBundleProvider provider = services.GetRequiredService<ScriptBundleProvider>();
+        BundlingOptions options = services.GetService<BundlingOptions>() ?? new();
         output.TagName = null;
         output.SuppressOutput();
 
@@ -22,20 +23,13 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
         {
             foreach (string url in provider.GetSourceUrls(Name))
             {
-                output.Content.AppendHtml(RenderTag(url, integrity: string.Empty));
+                output.Content.AppendHtml(BundleTags.Script(url, string.Empty, Name, options));
             }
         }
         else
         {
-            output.Content.AppendHtml($"{RenderTag(provider.GetUrl(Name), provider.GetIntegrity(Name))}\n");
+            output.Content.AppendHtml($"{BundleTags.Script(provider.GetUrl(Name), provider.GetIntegrity(Name), Name, options)}\n");
         }
     }
 
-    string RenderTag(string url, string integrity)
-    {
-        string sri = integrity.Length > 0
-            ? $" integrity=\"{integrity}\" crossorigin=\"anonymous\""
-            : string.Empty;
-        return $"<script src=\"{url}\"{sri} data-bundle=\"{Name}\"></script>";
-    }
 }
