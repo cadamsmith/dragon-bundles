@@ -11,6 +11,9 @@ public static class BundleCollectionExtensions
     // ASP.NET Core). Configure before registering bundles.
     static readonly ConditionalWeakTable<BundleCollection, BundlingOptions> _optionsTable = new();
 
+    // The options configured for a collection; HtmlHelperExtensions reads BundleTable.Bundles' to render tags.
+    internal static BundlingOptions GetOptions(BundleCollection bundles) => _optionsTable.GetOrCreateValue(bundles);
+
     // Classic `this` extension methods, not a C# 14 `extension` block: the net48 public API is consumed by older
     // compilers (see docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md).
 

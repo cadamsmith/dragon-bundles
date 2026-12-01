@@ -26,7 +26,7 @@ Only five types are public — everything else is `internal`:
 
 - `IBundleConfigurator` — fluent interface for registering bundles (`AddStyleBundle`, `AddScriptBundle`)
 - `BundlingExtensions` — `IServiceCollection.AddBundling(Action<BundlingOptions>?)` and `IApplicationBuilder.UseBundling(Action<IBundleConfigurator>)`
-- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`), configured via `AddBundling`
+- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`) and which optional tag attributes to emit (`EmitIntegrity`, `EmitDataBundle`), configured via `AddBundling`
 - `StyleTagHelper` — `<style-bundle name="...">` Razor tag helper
 - `ScriptTagHelper` — `<script-bundle name="...">` Razor tag helper
 
@@ -93,12 +93,19 @@ Script bundles emit a V3 source map plus a trailing `//# sourceMappingURL={name}
 - net10.0: `ScriptBundleProvider.Minify()` builds `(sourceUrl, content)` pairs from `env.WebRootPath` and calls the helper; the map is stored on `bundle.SourceMap` and served in-memory at `{name}.min.js.map`.
 - net48: `NUglifyScriptTransform` rebuilds the pairs from `BundleResponse.Files` (via `BundleFile.ApplyTransforms()` + `IncludedVirtualPath`) — the transform is handed already-concatenated content, so per-file info must come from `Files` — calls the helper, and stashes the map in the static in-memory `SourceMapStore` keyed by bundle name. `AddScriptBundle` registers one `System.Web.Routing.Route` (inserted at index 0, once) mapping `bundles/js/{name}.min.js.map` to `SourceMapHandler`, which serves the stored map as `application/json` with non-immutable caching. When `BundleResponse.Files` is unavailable (e.g. a unit test setting `Content` directly), the transform falls back to minifying the combined content with no map.
 
+### tag formatting
+
+Both TFMs render bundle tags through the TFM-neutral `BundleTags` (compiled into net48 via explicit `Compile Include`).
+`EmitIntegrity` / `EmitDataBundle` on `BundlingOptions` control the optional attributes; with none to emit, tags use
+System.Web.Optimization's `DefaultTagFormat` strings verbatim, and on net48 the helpers call `Styles.Render` /
+`Scripts.Render` directly ([ADR 0002](docs/decisions/0002-optional-tag-attributes.md)).
+
 ### subresource integrity (SRI)
 
 Both TFMs emit `integrity="sha384-<base64>" crossorigin="anonymous"` on production bundle tags. The `sha384-` computation lives in the TFM-neutral `SriHash.Compute(...)` (compiled into net48 via explicit `Compile Include`; uses `SHA384.HashData` on net8/net10 and `SHA384.Create().ComputeHash` on net48 behind `#if NET5_0_OR_GREATER` since the static API is .NET 5+).
 
 - net10.0: `BundleProvider.UpdateHashes()` hashes `bundle.MinifiedContent` at startup into `bundle.Integrity`; tag helpers stamp it.
-- net48: `HtmlHelperExtensions` hashes the served bytes at render time — `bundle.GenerateBundleResponse(context).Content`, which runs the full transform pipeline (so the hash covers the JS `sourceMappingURL` comment) and reuses the same server cache the bundle handler serves from. Hand-builds the tag with `SriHash.Compute(...)`. `BuildLinkTag` / `BuildScriptTag` are the tag formatters (host-free, unit-tested). Falls back to `Styles.Render` / `Scripts.Render` when `BundleTable.EnableOptimizations` is false or the bundle is unregistered.
+- net48: `HtmlHelperExtensions` hashes the served bytes at render time — `bundle.GenerateBundleResponse(context).Content`, which runs the full transform pipeline (so the hash covers the JS `sourceMappingURL` comment). Whether that call reuses the bundle handler's server cache is unverified (#81). Renders the tag through `BundleTags`. Falls back to `Styles.Render` / `Scripts.Render` when `BundleTable.EnableOptimizations` is false, the bundle is unregistered, or both optional attributes are off.
 
 ### tests
 
@@ -109,13 +116,15 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `StyleTagHelperTests` / `ScriptTagHelperTests` — tag helper HTML output in dev vs production. Use real `TagHelperContext`/`TagHelperOutput` — no mocking needed.
 - `BundlingIntegrationTests` — end-to-end HTTP tests using `TestServer` via `BundlingTestFixture` (`IClassFixture`). Verifies bundles are served at the correct URLs with correct content types and minified content; also confirms static files still pass through the `CompositeFileProvider`.
 - `ScriptMapMinifierTests` — host-independent contract for the shared `ScriptMapMinifier` (sourceMappingURL append, per-source listing, pre-minified passthrough, no-map when all inputs are pre-minified). Primary local guard for source-map behavior on both TFMs since the net48 transform's map path only runs on a live host.
+- `BundleTagsTests` — the full `EmitIntegrity` × `EmitDataBundle` matrix for both tag kinds.
+- `TagHelperOptionsTests` — the tag helpers read `BundlingOptions` from DI and honour it in Development and production.
 - `SriHashTests` — host-independent contract for the shared `SriHash` (`sha384-<base64>`, matches an independent SHA-384, deterministic/content-sensitive). Guards the SRI algorithm for both TFMs.
 
 **net48 tests** (`tests/DragonBundles.Tests/SystemWeb/`):
 - `NUglifyTransformTests` — `IBundleTransform` implementations (these hit the `Files == null` fallback, so the map path is covered by `ScriptMapMinifierTests`, not here) plus `SourceMapStore` round-trip. Uses a real `BundleResponse` with `null` context (transforms don't access context).
 - `BundleCollectionExtensionsTests` — verifies virtual path registration and NUglify transform wiring via `GetBundleFor()`. Uses a fresh `new BundleCollection()` per test (never `BundleTable.Bundles`).
 - `SourceMapServingTests` — host-free coverage of the source-map handler (serve/404) and the route `AddScriptBundle` registers.
-- `HtmlHelperExtensionsTests` — host-free coverage of the SRI tag format (`BuildLinkTag` / `BuildScriptTag`). The render-time integrity computation needs a live host and is verified on Windows.
+- `HtmlHelperExtensionsTests` — the default tag shapes on net48, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`. The render-time integrity computation needs a live host.
 
 - `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
 

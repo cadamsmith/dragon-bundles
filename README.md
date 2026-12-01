@@ -65,7 +65,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 | Dev vs. prod switch | `BundleTable.EnableOptimizations` | `IWebHostEnvironment` (Development) |
 | Minification timing | request time, cached by System.Web | startup |
 | Content-hash cache busting (`?v=`) | ✓ (System.Web) | ✓ |
-| Subresource Integrity + `crossorigin` | ✓ | ✓ |
+| Subresource Integrity + `crossorigin` (optional) | ✓ | ✓ |
 | JS source maps | ✓ | ✓ |
 | ASI-safe JS concatenation | ✓ | ✓ |
 | CSS relative `url()` rebasing | ✓ (`CssRewriteUrlTransform`) | ✓ (custom rebasing) |
@@ -204,6 +204,31 @@ builder.Services.AddBundling(o =>
     o.StyleSettings.CommentMode = CssComment.None;
 });
 ```
+
+## tag attributes
+
+Production tags carry `integrity`, `crossorigin="anonymous"` and `data-bundle="{name}"` by default. Turn them off
+with the same options call that configures minification:
+
+```csharp
+// ASP.NET Core
+builder.Services.AddBundling(o =>
+{
+    o.EmitIntegrity = false;   // drops integrity + crossorigin
+    o.EmitDataBundle = false;  // drops data-bundle
+});
+
+// classic ASP.NET
+BundleTable.Bundles.ConfigureBundling(o =>
+{
+    o.EmitIntegrity = false;
+    o.EmitDataBundle = false;
+});
+```
+
+With both off, tags are exactly what `@Styles.Render` / `@Scripts.Render` emit
+(`<link href="..." rel="stylesheet"/>` and `<script src="..."></script>`), so pages keep their markup when you move off
+`System.Web.Optimization`.
 
 ## requirements
 

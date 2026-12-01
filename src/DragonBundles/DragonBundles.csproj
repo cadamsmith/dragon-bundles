@@ -42,6 +42,7 @@
     <Compile Include="ScriptMapMinifier.cs" />
     <Compile Include="DeferredSourceMap.cs" />
     <Compile Include="SriHash.cs" />
+    <Compile Include="BundleTags.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net10.0'">

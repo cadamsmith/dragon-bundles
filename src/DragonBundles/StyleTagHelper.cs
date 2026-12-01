@@ -15,6 +15,7 @@ public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironmen
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
         StyleBundleProvider provider = services.GetRequiredService<StyleBundleProvider>();
+        BundlingOptions options = services.GetService<BundlingOptions>() ?? new();
         output.TagName = null;
         output.SuppressOutput();
 
@@ -22,20 +23,13 @@ public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironmen
         {
             foreach (string url in provider.GetSourceUrls(Name))
             {
-                output.Content.AppendHtml(RenderTag(url, integrity: string.Empty));
+                output.Content.AppendHtml(BundleTags.Link(url, string.Empty, Name, options));
             }
         }
         else
         {
-            output.Content.AppendHtml($"{RenderTag(provider.GetUrl(Name), provider.GetIntegrity(Name))}\n");
+            output.Content.AppendHtml($"{BundleTags.Link(provider.GetUrl(Name), provider.GetIntegrity(Name), Name, options)}\n");
         }
     }
 
-    string RenderTag(string url, string integrity)
-    {
-        string sri = integrity.Length > 0
-            ? $" integrity=\"{integrity}\" crossorigin=\"anonymous\""
-            : string.Empty;
-        return $"<link rel=\"stylesheet\" href=\"{url}\"{sri} data-bundle=\"{Name}\" />";
-    }
 }
