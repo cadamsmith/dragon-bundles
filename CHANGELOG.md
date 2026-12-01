@@ -1,5 +1,11 @@
 # changelog
 
+## 0.5.2 (2026-12-01)
+
+### fixed
+- The dragon art in the README renders on nuget.org. It was a raw HTML `<pre>` block, which nuget.org shows as escaped
+  text; it is now a fenced code block.
+
 ## 0.5.1 (2026-12-01)
 
 Docs and package metadata only; the library is unchanged from 0.5.0.
