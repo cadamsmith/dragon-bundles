@@ -23,7 +23,7 @@ public sealed class LiveSiteFixture
     /// <summary>The first response for "/", captured while the application started.</summary>
     public HostResponse Home { get; }
 
-    static string FindSite()
+    internal static string FindSite()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DragonBundles.slnx")))

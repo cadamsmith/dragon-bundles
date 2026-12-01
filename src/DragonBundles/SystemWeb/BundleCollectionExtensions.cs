@@ -48,7 +48,7 @@ public static class BundleCollectionExtensions
         bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
         foreach (string file in files)
         {
-            bundle.Include(file, new CssRewriteUrlTransform());
+            bundle.Include(file, new RebaseCssUrlTransform(bundle.Path));
         }
 
         bundles.Add(bundle);

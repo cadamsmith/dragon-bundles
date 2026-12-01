@@ -86,6 +86,9 @@ The safe order of moves: on the legacy app, list files in the order System.Web s
 substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move to ASP.NET Core with the same
 registrations.
 
+A full step-by-step guide, with the two sample apps CI checks in a real browser, is in
+[docs/migration-walkthrough.md](docs/migration-walkthrough.md).
+
 ## feature parity
 
 Both builds share one API and produce the same production output shape (fingerprinted, minified, SRI-protected bundles). Where a capability is inherited from the host framework rather than implemented by DragonBundles, that's noted.
@@ -102,7 +105,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 | Subresource Integrity + `crossorigin` (optional) | ✓ | ✓ |
 | JS source maps | ✓ | ✓ |
 | ASI-safe JS concatenation | ✓ | ✓ |
-| CSS relative `url()` rebasing | ✓ (`CssRewriteUrlTransform`) | ✓ (custom rebasing) |
+| CSS relative `url()` rebasing (works under a virtual directory) | ✓ | ✓ |
 | Hot reload on source change | ✓ (System.Web cache invalidation) | ✓ (file watcher, non-Development) |
 | Glob patterns in file lists | System.Web native wildcards | ✓ recursive (`**`) |
 | Files written to disk | none | none |

@@ -87,6 +87,9 @@ namespace Mvc5Site.Testing
             }
         }
 
+        /// <summary>Asks ASP.NET to shut this application down (its AppDomain unloads once idle).</summary>
+        public void Shutdown() => HostingEnvironment.InitiateShutdown();
+
         /// <summary>How many times the bundle's transform pipeline ran since <see cref="StartCountingBuilds"/>.</summary>
         public int BuildCount(string bundleVirtualPath) => CountingTransform.Get(bundleVirtualPath);
 
@@ -162,6 +165,41 @@ namespace Mvc5Site.Testing
                 byte[] buffer = new byte[length];
                 Marshal.Copy(data, buffer, 0, length);
                 _body.Write(buffer, 0, length);
+            }
+
+            // Static files are sent with TransmitFile, which arrives here rather than as memory.
+            public override void SendResponseFromFile(string filename, long offset, long length)
+            {
+                using (FileStream file = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    CopyRange(file, offset, length);
+                }
+            }
+
+            public override void SendResponseFromFile(IntPtr handle, long offset, long length)
+            {
+                using (FileStream file = new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(handle, ownsHandle: false), FileAccess.Read))
+                {
+                    CopyRange(file, offset, length);
+                }
+            }
+
+            void CopyRange(FileStream file, long offset, long length)
+            {
+                file.Seek(offset, SeekOrigin.Begin);
+                long remaining = length < 0 ? file.Length - offset : length;
+                byte[] buffer = new byte[81920];
+                while (remaining > 0)
+                {
+                    int read = file.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    _body.Write(buffer, 0, read);
+                    remaining -= read;
+                }
             }
 
             public override void EndOfRequest()

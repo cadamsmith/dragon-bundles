@@ -436,7 +436,7 @@ public class StyleBundleProviderTests : IDisposable
     [InlineData("/fonts/a.eot?#iefix", "/bundles/css/", "../../fonts/a.eot?#iefix")]
     public void MakeRelative_ResolvesBackToTheTarget(string target, string from, string expected)
     {
-        string relative = StyleBundleProvider.MakeRelative(target, from);
+        string relative = BundleAddress.MakeRelative(target, from);
 
         Assert.Equal(expected, relative);
         Assert.Equal(target, new Uri(new Uri("http://h" + from), relative).PathAndQuery + new Uri(new Uri("http://h" + from), relative).Fragment);

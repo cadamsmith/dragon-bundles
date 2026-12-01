@@ -12,16 +12,20 @@ things broke there:
    found still pointed its images and fonts at the site root. The PathBase can't be baked in when the bundle is
    built: it is a property of each request, and one app can be reached under several.
 
-Legacy IIS apps commonly run under a virtual directory, so this hit the apps the library is for. On net48,
-`Styles.Url` and `CssRewriteUrlTransform` already resolve `~` against the application path, so the two targets
-disagreed.
+Legacy IIS apps commonly run under a virtual directory, so this hit the apps the library is for.
+
+net48 had the same CSS problem, in System.Web's own code. `Styles.Url` includes the virtual directory, but
+`CssRewriteUrlTransform` (which DragonBundles used) writes root-absolute URLs without it. The browser checks
+(`eng/e2e`, IIS app at `/legacyapp`) showed `layout.css`'s image requested from `/Content/img/dragon.svg`, a 404,
+instead of `/legacyapp/Content/img/dragon.svg`.
 
 ## Decision
 
 - `StyleTagHelper` / `ScriptTagHelper` take Razor's `[ViewContext]` and prefix `Request.PathBase` to every URL they
   render: bundle and per-file tags, plain names and path bundles. Without a view context (unit tests), the prefix is
   empty.
-- CSS `url()`s are rewritten **relative to the bundle's own URL**: `url(img/bg.png)` in `/css/site.css`, bundled at
+- CSS `url()`s are rewritten **relative to the bundle's own URL**, on both targets, by the shared `CssUrlRebaser`. On
+  net48 it runs as the `RebaseCssUrlTransform` item transform, replacing `CssRewriteUrlTransform`. For example: `url(img/bg.png)` in `/css/site.css`, bundled at
   `/bundles/css/site.min.css`, becomes `url(../../css/img/bg.png)`. The browser resolves it against the bundle's URL,
   so it lands on the right file under any PathBase, or none. URLs the source wrote as root-absolute, protocol-relative,
   with a scheme, or as a fragment are still left exactly as written.
@@ -33,7 +37,9 @@ disagreed.
   root, so the change is invisible unless something parses the bundle text.
 - A source CSS file that hard-codes a root-absolute `url(/img/x.png)` still points at the site root under a PathBase.
   That is the author's URL and is left alone, as in Development.
-- Tests: `PathBaseTests` (TestServer behind `UsePathBase("/myapp")`: tags carry the prefix, the bundle is served, and
+- Source-map `sources` are written relative to the map in the same way, so devtools finds them under a PathBase.
+- Tests: `RebaseCssUrlTransformTests` (net48), the IIS `/legacyapp` and Kestrel `/coreapp` targets of the browser
+  checks, `PathBaseTests` (TestServer behind `UsePathBase("/myapp")`: tags carry the prefix, the bundle is served, and
   the image URL inside it, resolved as a browser would, is served under `/myapp/`) and
   `StyleBundleProviderTests.MakeRelative_*` (each relative URL resolves back to its target).
 

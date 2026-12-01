@@ -48,7 +48,8 @@ public class LiveSiteTests(LiveSiteFixture site)
         Match tag = _link.Match(Page().Text);
         string css = site.Host.Get(tag.Groups["url"].Value).Text;
 
-        Assert.Contains("/Content/img/dragon.svg", css);
+        // Relative to /bundles/css/site, so it resolves under an IIS virtual directory too (ADR 0007).
+        Assert.Contains("url(../../Content/img/dragon.svg)", css);
         Assert.DoesNotContain("../img/dragon.svg", css);
         Assert.DoesNotContain("/* relative", css);
     }

@@ -83,7 +83,7 @@ Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
-CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute), so they resolve under any `PathBase`. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
+CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
 JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
 
@@ -137,6 +137,11 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
 precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and
 the reasons for each are in [docs/testing.md](docs/testing.md).
+
+`samples/CoreSite` is the ASP.NET Core counterpart of `samples/Mvc5Site`. Keep their shared bundle registrations
+identical, and keep `CoreSite/wwwroot/{Content,Scripts}` in step with the MVC sample's files: the `e2e-browser` CI job
+(`eng/e2e/`) checks both in IIS, Kestrel and Chromium and compares their bundle URLs. The user-facing guide built on
+them is [docs/migration-walkthrough.md](docs/migration-walkthrough.md).
 
 ## decisions
 

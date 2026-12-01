@@ -44,6 +44,7 @@
     <Compile Include="SriHash.cs" />
     <Compile Include="BundleTags.cs" />
     <Compile Include="BundleAddress.cs" />
+    <Compile Include="CssUrlRebaser.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net10.0'">

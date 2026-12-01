@@ -55,4 +55,24 @@ static class BundleAddress
         string rooted = ToRootRelative(name);
         return rooted.Substring(rooted.LastIndexOf('/') + 1);
     }
+
+    /// <summary>
+    /// The URL that leads from <paramref name="fromDirectory"/> to the root-relative <paramref name="target"/>:
+    /// <c>"/css/img/x.png"</c> seen from <c>"/bundles/css/"</c> is <c>"../../css/img/x.png"</c>. Used for URLs written
+    /// into bundles (CSS <c>url()</c>s, source-map <c>sources</c>), so they resolve under any PathBase (ADR 0007).
+    /// </summary>
+    public static string MakeRelative(string target, string fromDirectory)
+    {
+        string[] to = target.TrimStart('/').Split('/');
+        string[] from = fromDirectory.Trim('/').Split(['/'], StringSplitOptions.RemoveEmptyEntries);
+
+        int common = 0;
+        while (common < from.Length && common < to.Length - 1
+               && string.Equals(from[common], to[common], StringComparison.Ordinal))
+        {
+            common++;
+        }
+
+        return string.Join("/", Enumerable.Repeat("..", from.Length - common).Concat(to.Skip(common)));
+    }
 }

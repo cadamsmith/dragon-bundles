@@ -127,4 +127,19 @@ public class PathBaseTests(PathBaseFixture fixture) : IClassFixture<PathBaseFixt
         Assert.StartsWith("/myapp/", image.AbsolutePath, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(image)).StatusCode);
     }
+
+    [Fact]
+    public async Task SourceMapSources_ResolveUnderThePathBase()
+    {
+        Uri mapUrl = new(fixture.Client.BaseAddress!, "/myapp/bundles/js/app.min.js.map");
+        string map = await fixture.Client.GetStringAsync(mapUrl);
+
+        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(map);
+        foreach (System.Text.Json.JsonElement source in doc.RootElement.GetProperty("sources").EnumerateArray())
+        {
+            Uri resolved = new(mapUrl, source.GetString());   // as devtools resolves it
+            Assert.StartsWith("/myapp/", resolved.AbsolutePath, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(resolved)).StatusCode);
+        }
+    }
 }
