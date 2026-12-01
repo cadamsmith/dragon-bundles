@@ -63,6 +63,23 @@ browser receives:
    `url(../img/logo.svg)` to `/Content/img/logo.svg`, missing the `/myapp` and so returning a 404. DragonBundles writes
    CSS urls relative to the bundle instead, on both frameworks, so they work under any virtual directory or `PathBase`.
 
+## when to use something else
+
+DragonBundles is for an app that runs on System.Web today and is moving, or may move, to ASP.NET Core. Other tools fit
+other cases:
+
+- **A new ASP.NET Core app:** [WebOptimizer](https://github.com/ligershark/WebOptimizer) and
+  [Smidge](https://github.com/Shazwazza/Smidge) are established runtime bundlers for ASP.NET Core, and Smidge released
+  5.1.0 in November 2026. Both run on ASP.NET Core only (their current packages target `net8.0` and `net10.0`), so
+  neither can serve the legacy app while it is still on System.Web.
+- **Bundling at build time:** [BundlerMinifier](https://github.com/madskristensen/BundlerMinifier) writes bundled files
+  during the build and also works in .NET Framework projects. Its last NuGet release was 3.2.449, in June 2020.
+- **A frontend with a node toolchain:** Vite or esbuild do far more than any of these (modules, TypeScript, tree
+  shaking). They write static files at build time (Vite adds a content hash to file names by default), so keeping the
+  old extensionless bundle URLs such as `/bundles/jquery` takes extra routing.
+
+If your app has no System.Web history, any of those is a fine choice.
+
 ## how it's checked
 
 Every commit runs the MVC 5 sample in IIS (integrated pipeline, at a site root and under a virtual directory) and the
