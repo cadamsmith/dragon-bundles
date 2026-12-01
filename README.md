@@ -26,9 +26,7 @@ Also:
   bundle and a new `?v=`, with no restart.
 - **JS source maps** on both frameworks, and correct URLs under an IIS virtual directory or `UsePathBase`.
 
-<div>
-
-<pre>
+```text
                                                        ____________
                                  (`-..________....---''  ____..._.-`
                                   \\`._______.._,.---'''     ,'
@@ -45,9 +43,7 @@ Also:
            `.\`.\  `_.-..' ,'   _,-..'  /..,-''(, ,' ; ( _______`___..'__
                    ((,(,__(    ((,(,__,'  ``'-- `'`.(\  `.,..______   SSt
                                                       ``--------..._``--.__
-</pre>
-
-</div>
+```
 
 ## installation
 
