@@ -60,6 +60,14 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release --framework net48
 
-      - name: Precompile MVC 5 sample views (aspnet_compiler)
+      - name: Precompile MVC 5 sample views (aspnet_compiler, MVC 5.3.0)
         shell: pwsh
         run: ./eng/precompile-mvc5-sample.ps1
+
+      # The library's MVC floor (docs/decisions/0003-net48-dependency-floors.md): an app on the oldest
+      # supported MVC must still build and compile its views.
+      - name: Precompile MVC 5 sample views (aspnet_compiler, MVC 5.0.0 floor)
+        shell: pwsh
+        run: |
+          dotnet build samples/Mvc5Site/Mvc5Site.csproj --configuration Release -p:ContinuousIntegrationBuild=true -p:MvcVersion=5.0.0
+          ./eng/precompile-mvc5-sample.ps1

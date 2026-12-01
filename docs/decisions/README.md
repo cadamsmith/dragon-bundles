@@ -10,3 +10,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 |---|---|
 | [0001](0001-net48-public-api-uses-classic-extension-methods.md) | The net48 public API uses classic `this` extension methods, not C# 14 `extension` blocks |
 | [0002](0002-optional-tag-attributes.md) | Optional `integrity`/`crossorigin`/`data-bundle`; the plain format matches System.Web.Optimization |
+| [0003](0003-net48-dependency-floors.md) | net48 dependency floors: MVC 5.0.0, Web.Optimization 1.1.3, Newtonsoft.Json 13.0.1 |
