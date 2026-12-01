@@ -60,24 +60,33 @@ public static class BundleCollectionExtensions
         return bundles;
     }
 
-    // 0 until the source-map route has been registered, 1 afterwards.
-    static int _sourceMapRouteRegistered;
+    static readonly object _sourceMapRouteLock = new();
+    static bool _sourceMapRouteRegistered;
 
     // Registers a single route that serves every JS bundle's source map at
     // `bundles/js/{name}.min.js.map` — the path the browser resolves from the bundle's
     // `//# sourceMappingURL={name}.min.js.map` comment. Inserted at index 0 so it is matched before
     // a catch-all MVC route (which would otherwise bind it as controller=bundles/action=js).
+    //
+    // The flag is set only after the route is in the table, under a lock, so no caller can return from
+    // AddScriptBundle before the route exists. (A compare-exchange that set the flag first let a concurrent
+    // caller return early and see an empty route table.)
     static void EnsureSourceMapRoute()
     {
-        if (Interlocked.CompareExchange(ref _sourceMapRouteRegistered, 1, 0) != 0)
+        lock (_sourceMapRouteLock)
         {
-            return;
-        }
+            if (_sourceMapRouteRegistered)
+            {
+                return;
+            }
 
-        Route route = new("bundles/js/{name}.min.js.map", new SourceMapRouteHandler());
-        using (RouteTable.Routes.GetWriteLock())
-        {
-            RouteTable.Routes.Insert(0, route);
+            Route route = new("bundles/js/{name}.min.js.map", new SourceMapRouteHandler());
+            using (RouteTable.Routes.GetWriteLock())
+            {
+                RouteTable.Routes.Insert(0, route);
+            }
+
+            _sourceMapRouteRegistered = true;
         }
     }
 }
