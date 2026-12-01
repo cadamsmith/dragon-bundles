@@ -11,6 +11,7 @@
 - `BundlingOptions.PreserveFileOrder` (classic ASP.NET, opt-in): bundle files in the listed order instead of
   System.Web's `FileSetOrderList` order, as ASP.NET Core does. (#93, ADR 0008)
 - ASP.NET Core accepts `BundleConfig`-style `~/` source paths (`~/Scripts/app.js`).
+- The ASP.NET Core tag helpers have a `ViewContext` property, which Razor sets; they use it for `PathBase`.
 - [Migration walkthrough](docs/migration-walkthrough.md), with before and after sample apps that CI checks in IIS,
   Kestrel and Chromium.
 

@@ -17,8 +17,10 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 
 ## samples/Mvc5Site
 
-A minimal MVC 5 application: `Global.asax.cs` registers one style and one script bundle, and `Views/Home/Index.cshtml`
-renders them with `@Html.StyleBundle` / `@Html.ScriptBundle`. It is an SDK-style `net48` project that builds into
+A minimal MVC 5 application. `Global.asax.cs` registers bundles by plain name (`site`, `app`) and by path
+(`~/Content/styles`, `~/bundles/styles`, `~/bundles/legacy`), plus net48-only demos of file ordering and `.min`
+substitution. `Views/Home/Index.cshtml` renders them with `@Html.StyleBundle` / `@Html.ScriptBundle`.
+`samples/CoreSite` is its ASP.NET Core counterpart, with the same shared registrations and the same static files. It is an SDK-style `net48` project that builds into
 `bin\` (not `bin\<Configuration>\<tfm>\`) with every package assembly copied, so it has the layout IIS and
 `aspnet_compiler` expect. It is part of the solution, so `dotnet build` builds it on every OS, but it is never packed.
 

@@ -1,16 +1,30 @@
 # 🐉 dragon-bundles
 
-Modern CSS and JavaScript bundling and minification for **both** ASP.NET Core and classic ASP.NET (System.Web) — with one consistent API that makes migrating between them painless.
+[![NuGet](https://img.shields.io/nuget/v/DragonBundles.svg)](https://www.nuget.org/packages/DragonBundles)
+[![CI](https://github.com/cadamsmith/dragon-bundles/actions/workflows/ci.yml/badge.svg)](https://github.com/cadamsmith/dragon-bundles/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/cadamsmith/dragon-bundles/blob/main/LICENSE)
 
-In development, source files are served individually for easy debugging. In production, they are concatenated, minified via [NUglify](https://github.com/trullock/NUglify), and served as a single fingerprinted file.
+CSS and JavaScript bundling and minification for **both** classic ASP.NET (System.Web, .NET Framework 4.8) and
+ASP.NET Core, with the same registration API and the same bundle URLs on both.
 
-## why dragon-bundles
+- **Move an MVC 5 app to ASP.NET Core without changing a bundle URL.** Register each bundle at the path your
+  `BundleConfig` already uses (`"~/bundles/jquery"`) and it is served at exactly that URL on both frameworks, before,
+  during and after the migration. Only the registration and rendering calls change. The
+  [step-by-step walkthrough](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/migration-walkthrough.md) is
+  built on two sample apps that CI checks in a real browser, on IIS and Kestrel, on every commit.
+- **Replace WebGrease on .NET Framework today.** `System.Web.Optimization` still minifies with the abandoned WebGrease,
+  which fails on modern CSS and JS (custom properties, `clamp()`, arrow functions, `?.`, `??`...). DragonBundles plugs
+  [NUglify](https://github.com/jbest84/NUglify) into `System.Web.Optimization` instead; your bundles keep their paths.
+  See the [minifier comparison](https://github.com/cadamsmith/dragon-bundles/blob/main/bench/MinifyComparison/README.md).
 
-- **A migration bridge.** Bundle names, registration shape and bundle URLs stay the same across .NET Framework and .NET Core. Register a bundle at the path your `BundleConfig` already uses (`"~/bundles/jquery"`) and it is served at exactly that URL on both. Modernize a legacy MVC5 app one step at a time without rewriting your view layer or breaking anything that requests the old URLs.
-- **Kills WebGrease on classic ASP.NET.** `System.Web.Optimization` still ships the abandoned WebGrease minifier, which struggles with modern CSS/JS. DragonBundles drops in [NUglify](https://github.com/trullock/NUglify) as a replacement with no other code changes.
-- **Secure by default.** Production bundles are emitted with a [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash and `crossorigin` attribute automatically.
-- **Zero build step, zero files on disk.** Bundles are built in-memory at startup and served through the pipeline. No node, no webpack, no generated artifacts to commit.
-- **Automatic cache busting and hot reload.** Outside Development, content-hash `?v=` suffixes update whenever sources change, and source files are watched and re-minified without a restart.
+Also:
+
+- **Subresource Integrity by default:** production tags carry an `integrity` hash of the exact bytes served.
+- **No build step, no files on disk:** bundles are built in memory and served through the pipeline. No node, no
+  webpack, no generated artifacts.
+- **Cache busting and hot reload:** content-hash `?v=` URLs with long-lived caching; a changed source file gets a new
+  bundle and a new `?v=`, with no restart.
+- **JS source maps** on both frameworks, and correct URLs under an IIS virtual directory or `UsePathBase`.
 
 <div>
 
@@ -66,7 +80,7 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
   are read from `wwwroot`, so move `Scripts/` and `Content/` there with the same folder names.
 - Only the registration and rendering calls change. Pages, other sites and tests that request the bundle URLs keep
   working.
-- To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](#tag-attributes)).
+- To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](https://github.com/cadamsmith/dragon-bundles#tag-attributes)).
 
 Not supported: `{version}` tokens and `IncludeDirectory`; list the files explicitly instead.
 
@@ -87,7 +101,7 @@ substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move t
 registrations.
 
 A full step-by-step guide, with the two sample apps CI checks in a real browser, is in
-[docs/migration-walkthrough.md](docs/migration-walkthrough.md).
+[docs/migration-walkthrough.md](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/migration-walkthrough.md).
 
 ## feature parity
 
@@ -105,14 +119,18 @@ Both builds share one API and produce the same production output shape (fingerpr
 | Subresource Integrity + `crossorigin` (optional) | ✓ | ✓ |
 | JS source maps | ✓ | ✓ |
 | ASI-safe JS concatenation | ✓ | ✓ |
-| CSS relative `url()` rebasing (works under a virtual directory) | ✓ | ✓ |
+| Bundles served at legacy paths (`~/bundles/jquery`) | ✓ | ✓ |
+| Works under a virtual directory / `UsePathBase` | ✓ | ✓ |
+| CSS relative `url()` rebasing | ✓ | ✓ |
 | Hot reload on source change | ✓ (System.Web cache invalidation) | ✓ (file watcher, non-Development) |
 | Glob patterns in file lists | System.Web native wildcards | ✓ recursive (`**`) |
+| Bundle in the listed file order | opt-in (`PreserveFileOrder`) | always |
 | Files written to disk | none | none |
 
 ## classic asp.net / system.web (.net framework 4.8)
 
-DragonBundles integrates with `System.Web.Optimization` as a drop-in upgrade, replacing the default WebGrease minifier with NUglify.
+DragonBundles registers ordinary `System.Web.Optimization` bundles, with NUglify in place of WebGrease and its own
+CSS url rewriting, so the framework's bundle handler, caching and `?v=` versioning keep working.
 
 ### setup
 
@@ -130,7 +148,7 @@ public static void RegisterBundles(BundleCollection bundles)
 
 ### usage
 
-In Razor views, add `@using DragonBundles` (or add it to `Web.config`), then:
+In Razor views, add `@using DragonBundles` (or add `DragonBundles` to the namespaces in `Views/Web.config`), then:
 
 ```cshtml
 <head>
@@ -144,7 +162,7 @@ In Razor views, add `@using DragonBundles` (or add it to `Web.config`), then:
 
 Dev/prod rendering is controlled by `BundleTable.EnableOptimizations` — individual files in debug, single bundle in release, matching standard `System.Web.Optimization` behavior.
 
-Script bundles emit a [source map](https://developer.mozilla.org/en-US/docs/Glossary/Source_map) referenced from the minified file (`//# sourceMappingURL={name}.min.js.map`) and served at `~/bundles/js/{name}.min.js.map`, so browser devtools resolve the bundle back to the original source files — parity with the ASP.NET Core target. `AddScriptBundle` registers the route that serves it, so no extra wiring is needed.
+Script bundles emit a [source map](https://developer.mozilla.org/en-US/docs/Glossary/Source_map) next to the bundle (`~/bundles/js/{name}.min.js.map`, or `{path}.map` for a bundle named by a path), referenced from the minified file, so browser devtools resolve the bundle back to the original source files. `AddScriptBundle` registers the route that serves it, so no extra wiring is needed.
 
 When optimizations are enabled, `@Html.StyleBundle` / `@Html.ScriptBundle` render the bundle tag with a [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash and `crossorigin="anonymous"` (`integrity="sha384-..."` over the exact served bytes) — matching the ASP.NET Core tag helpers. In debug (optimizations off), they fall back to plain per-file tags with no SRI. The hash assumes bundles are served as UTF-8 (the default); a non-UTF-8 `<globalization responseEncoding>` would change the served bytes and break the integrity check.
 
@@ -213,7 +231,7 @@ In **Production**, a single minified bundle is rendered with a [Subresource Inte
 
 The `?v=...` suffix is a content hash for cache busting, updated automatically whenever source files change. The `integrity` attribute is a SHA-384 hash of the bundle bytes the browser uses to verify the response wasn't tampered with.
 
-Script bundles also emit a [source map](https://developer.mozilla.org/en-US/docs/Glossary/Source_map) (`app.min.js.map`) referenced from the minified file, so browser devtools resolve the minified bundle back to the original source files.
+Script bundles also emit a [source map](https://developer.mozilla.org/en-US/docs/Glossary/Source_map) next to the bundle (`app.min.js.map`, or `{path}.map` for a bundle named by a path), referenced from the minified file, so browser devtools resolve the minified bundle back to the original source files.
 
 Bundles are minified at startup and served in-memory — no files are written to disk. In non-Development environments, source files are watched for changes and re-minified automatically without a restart.
 
@@ -229,12 +247,13 @@ Source file paths accept glob patterns:
 bundles.AddStyleBundle("site", "/css/**/*.css");
 ```
 
-Missing source files throw `FileNotFoundException` at startup.
+Outside Development, a missing source file throws `FileNotFoundException` at startup. In Development, files aren't
+read at startup, so a missing one shows up as a 404 for its per-file tag.
 
 ### configuring minification
 
 Pass a callback to `AddBundling` to control NUglify's minification of all bundles via
-[`CodeSettings`](https://github.com/trullock/NUglify) (scripts) and `CssSettings` (styles):
+[`CodeSettings`](https://github.com/jbest84/NUglify) (scripts) and `CssSettings` (styles):
 
 ```csharp
 using NUglify.Css;

@@ -37,7 +37,7 @@ instead of `/legacyapp/Content/img/dragon.svg`.
   root, so the change is invisible unless something parses the bundle text.
 - A source CSS file that hard-codes a root-absolute `url(/img/x.png)` still points at the site root under a PathBase.
   That is the author's URL and is left alone, as in Development.
-- Source-map `sources` are written relative to the map in the same way, so devtools finds them under a PathBase.
+- On ASP.NET Core, source-map `sources` are written relative to the map in the same way, so devtools finds them under a PathBase. On net48 they are `VirtualPathUtility.ToAbsolute` paths, which already include the virtual directory.
 - Tests: `RebaseCssUrlTransformTests` (net48), the IIS `/legacyapp` and Kestrel `/coreapp` targets of the browser
   checks, `PathBaseTests` (TestServer behind `UsePathBase("/myapp")`: tags carry the prefix, the bundle is served, and
   the image URL inside it, resolved as a browser would, is served under `/myapp/`) and
