@@ -54,4 +54,9 @@
     <ProjectReference Include="..\..\src\DragonBundles\DragonBundles.csproj" />
   </ItemGroup>
 
+  <!-- net48: the live-host tests run samples/Mvc5Site in-process (see docs/testing.md). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <ProjectReference Include="..\..\samples\Mvc5Site\Mvc5Site.csproj" />
+  </ItemGroup>
+
 </Project>
