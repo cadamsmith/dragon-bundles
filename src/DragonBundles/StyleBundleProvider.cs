@@ -8,16 +8,16 @@ sealed partial class StyleBundleProvider(IWebHostEnvironment env, BundlingOption
     protected override string Extension => "css";
     protected override StyleBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 
-    public override void Minify(StyleBundle bundle)
+    protected override (string Content, string SourceMap) BuildContent(StyleBundle bundle)
     {
-        bundle.MinifiedContent = string.Join(ConcatenationToken, bundle.SourceFiles.Select(f =>
+        string content = string.Join(ConcatenationToken, bundle.SourceFiles.Select(f =>
         {
-            string content = ReadSourceFile(bundle.Name, f);
+            string source = ReadSourceFile(bundle.Name, f);
             return f.EndsWith(".min.css", StringComparison.OrdinalIgnoreCase)
-                ? content
-                : Uglify.Css(content, options.StyleSettings).Code;
+                ? source
+                : Uglify.Css(source, options.StyleSettings).Code;
         }));
-        bundle.LastModified = DateTime.UtcNow;
+        return (content, string.Empty);
     }
 
     protected override string TransformFileContent(string content, string sourceUrl)

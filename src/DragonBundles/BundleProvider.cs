@@ -1,19 +1,31 @@
 namespace DragonBundles;
 
 abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory)
-    : IFileProvider where T : Bundle
+    : IFileProvider, IDisposable where T : Bundle
 {
+    // Rebuilds wait for source files to settle: a change event can arrive while the editor or deploy tool is
+    // still writing, and reading then yields empty or truncated text, not an IOException. See ADR 0005.
+    const int _maxRebuildAttempts = 20;
+
     readonly Dictionary<string, T> _bundles = [];
     readonly bool _isDevelopment = env.IsEnvironment(Environments.Development);
     readonly IFileProvider _webRootFileProvider = env.WebRootFileProvider;
     protected readonly string WebRootPath = env.WebRootPath;
 
     readonly object _rebuildLock = new();
+    readonly Dictionary<string, Timer> _rebuildTimers = [];
+    readonly Dictionary<string, int> _rebuildAttempts = [];
+    bool _disposed;
 
     protected abstract string Extension { get; }
     protected virtual string ConcatenationToken => Environment.NewLine;
     protected abstract T Create(string name, List<string> sourceFiles);
-    public abstract void Minify(T bundle);
+
+    /// <summary>Reads, concatenates and minifies the bundle's sources. Returns the content and its source map (or empty).</summary>
+    protected abstract (string Content, string SourceMap) BuildContent(T bundle);
+
+    /// <summary>How long a source file must go unchanged before a rebuild reads it. Internal so tests can shorten it.</summary>
+    internal TimeSpan RebuildDelay { get; set; } = TimeSpan.FromMilliseconds(100);
 
     public void Add(string name, params string[] files)
     {
@@ -21,12 +33,18 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
 
         if (!_isDevelopment)
         {
-            Minify(bundle);
-            UpdateHashes(bundle);
+            Publish(bundle);
             WatchBundle(bundle);
         }
 
         _bundles[name] = bundle;
+    }
+
+    // Builds the bundle and publishes the result in one reference assignment.
+    void Publish(T bundle)
+    {
+        (string content, string sourceMap) = BuildContent(bundle);
+        bundle.Build = BundleBuild.From(content, sourceMap);
     }
 
     void WatchBundle(T bundle)
@@ -34,39 +52,146 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         List<IChangeToken> tokens = [.. bundle.SourceFiles
             .Select(f => _webRootFileProvider.Watch(f.TrimStart('/')))];
         CompositeChangeToken composite = new(tokens);
-        composite.RegisterChangeCallback(_ => RebuildBundle(bundle), null);
+        composite.RegisterChangeCallback(_ =>
+        {
+            WatchBundle(bundle);
+            ScheduleRebuild(bundle, resetAttempts: true);
+        }, null);
+    }
+
+    // Debounces: every change pushes the rebuild back by RebuildDelay, so a burst of writes yields one rebuild
+    // after the last of them.
+    void ScheduleRebuild(T bundle, bool resetAttempts)
+    {
+        lock (_rebuildLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (resetAttempts)
+            {
+                _rebuildAttempts[bundle.Name] = 0;
+            }
+
+            if (!_rebuildTimers.TryGetValue(bundle.Name, out Timer? timer))
+            {
+                timer = new Timer(_ => RebuildBundle(bundle));
+                _rebuildTimers[bundle.Name] = timer;
+            }
+
+            timer.Change(RebuildDelay, Timeout.InfiniteTimeSpan);
+        }
     }
 
     void RebuildBundle(T bundle)
     {
-        WatchBundle(bundle);
-        try
+        lock (_rebuildLock)
         {
-            lock (_rebuildLock)
+            if (_disposed)
             {
-                Minify(bundle);
-                UpdateHashes(bundle);
+                return;
             }
+
+            _rebuildAttempts.TryGetValue(bundle.Name, out int attempt);
+            bool lastAttempt = attempt + 1 >= _maxRebuildAttempts;
+            try
+            {
+                // Only publish a build whose sources were stable (same size and write time before and after the
+                // read) and non-empty. Otherwise a write was in progress: keep serving the previous build and try
+                // again shortly. A source that is still empty after every attempt is taken as really empty.
+                string before = SourceFingerprint(bundle);
+                (string content, string sourceMap) = BuildContent(bundle);
+                bool settled = before == SourceFingerprint(bundle) && (!AnySourceEmpty(bundle) || lastAttempt);
+                if (settled)
+                {
+                    bundle.Build = BundleBuild.From(content, sourceMap);
+                    _rebuildAttempts[bundle.Name] = 0;
+                    return;
+                }
+            }
+            catch (IOException) when (!lastAttempt)
+            {
+                // Source file locked or mid-replace; retry below.
+            }
+            catch (IOException)
+            {
+                // Out of attempts: keep the previous build until the next change.
+                _rebuildAttempts[bundle.Name] = 0;
+                return;
+            }
+
+            _rebuildAttempts[bundle.Name] = attempt + 1;
         }
-        catch (IOException)
-        {
-            // Source file may be mid-write; bundle retains previous content until the next change.
-        }
+
+        ScheduleRebuild(bundle, resetAttempts: false);
     }
 
-    public string GetUrl(string name)
+    string SourceFingerprint(T bundle) => string.Join("|", bundle.SourceFiles.Select(f =>
+    {
+        FileInfo file = new(SourcePath(f));
+        return file.Exists ? $"{file.Length}:{file.LastWriteTimeUtc.Ticks}" : "missing";
+    }));
+
+    bool AnySourceEmpty(T bundle) => bundle.SourceFiles.Any(f =>
+    {
+        FileInfo file = new(SourcePath(f));
+        return !file.Exists || file.Length == 0;
+    });
+
+    string SourcePath(string sourceUrl) => Path.Combine(WebRootPath, sourceUrl.TrimStart('/'));
+
+    public string GetUrl(string name) => GetTag(name).Url;
+
+    public string GetIntegrity(string name) => GetTag(name).Integrity;
+
+    /// <summary>The URL (with <c>?v=</c>) and integrity of the bundle's current build, read from one snapshot.</summary>
+    public (string Url, string Integrity) GetTag(string name)
     {
         string baseUrl = $"{bundleDirectory}{name}.min.{Extension}";
-        return _bundles.TryGetValue(name, out T? bundle) && bundle.Version.Length > 0
-            ? $"{baseUrl}?v={bundle.Version}"
-            : baseUrl;
+        if (!_bundles.TryGetValue(name, out T? bundle))
+        {
+            return (baseUrl, string.Empty);
+        }
+
+        BundleBuild build = bundle.Build;
+        return build.Version.Length > 0 ? ($"{baseUrl}?v={build.Version}", build.Integrity) : (baseUrl, string.Empty);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="version"/> (the request's <c>?v=</c>) is the current build of the bundle at
+    /// <paramref name="subpath"/>. Only then may the response be cached as immutable.
+    /// </summary>
+    public bool IsCurrentVersion(string subpath, string? version)
+    {
+        if (string.IsNullOrEmpty(version) || ParseRequest(subpath) is not (string name, false))
+        {
+            return false;
+        }
+
+        return _bundles.TryGetValue(name, out T? bundle) && bundle.Build.Version == version;
+    }
+
+    public void Dispose()
+    {
+        lock (_rebuildLock)
+        {
+            _disposed = true;
+            foreach (Timer timer in _rebuildTimers.Values)
+            {
+                timer.Dispose();
+            }
+
+            _rebuildTimers.Clear();
+        }
     }
 
     protected virtual string TransformFileContent(string content, string sourceUrl) => content;
 
     protected string ReadSourceFile(string bundleName, string sourceUrl)
     {
-        string path = Path.Combine(WebRootPath, sourceUrl.TrimStart('/'));
+        string path = SourcePath(sourceUrl);
         if (!File.Exists(path))
         {
             throw new FileNotFoundException(
@@ -102,56 +227,47 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         return result;
     }
 
-    static void UpdateHashes(Bundle bundle)
-    {
-        if (bundle.MinifiedContent.Length == 0)
-        {
-            return;
-        }
-
-        byte[] bytes = Encoding.UTF8.GetBytes(bundle.MinifiedContent);
-        bundle.Version = Convert.ToHexString(SHA256.HashData(bytes))[..8].ToLowerInvariant();
-        bundle.Integrity = SriHash.Compute(bytes);
-    }
-
     public List<string> GetSourceUrls(string name) =>
         _bundles.TryGetValue(name, out T? bundle) ? bundle.SourceFiles : [];
 
-    public string GetIntegrity(string name) =>
-        _bundles.TryGetValue(name, out T? bundle) ? bundle.Integrity : string.Empty;
-
     public IFileInfo GetFileInfo(string subpath)
     {
-        if (!subpath.StartsWith(bundleDirectory, StringComparison.Ordinal))
+        if (ParseRequest(subpath) is not (string name, bool isMap) || !_bundles.TryGetValue(name, out T? bundle))
         {
             return new NotFoundFileInfo(subpath);
         }
 
-        // Requests are "{name}.min.{ext}" (the bundle) or "{name}.min.{ext}.map" (its source map).
-        // Strip the known suffix rather than splitting on '.', so names with dots (e.g. "jquery.ui")
-        // resolve correctly.
+        // One snapshot per request: content, map and timestamp all come from the same build.
+        BundleBuild build = bundle.Build;
+        if (isMap)
+        {
+            return build.SourceMap.Length > 0
+                ? new BundleFileInfo(bundle.Name, build.SourceMap, build.LastModified)
+                : new NotFoundFileInfo(subpath);
+        }
+
+        return new BundleFileInfo(bundle.Name, build.Content, build.LastModified);
+    }
+
+    // Requests are "{name}.min.{ext}" (the bundle) or "{name}.min.{ext}.map" (its source map). Strip the known
+    // suffix rather than splitting on '.', so names with dots (e.g. "jquery.ui") resolve correctly.
+    (string Name, bool IsMap)? ParseRequest(string subpath)
+    {
+        if (!subpath.StartsWith(bundleDirectory, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         string fileName = subpath[bundleDirectory.Length..];
         string bundleSuffix = $".min.{Extension}";
         string mapSuffix = $"{bundleSuffix}.map";
 
-        bool isMap = fileName.EndsWith(mapSuffix, StringComparison.Ordinal);
-        string? name = isMap
-            ? fileName[..^mapSuffix.Length]
-            : fileName.EndsWith(bundleSuffix, StringComparison.Ordinal) ? fileName[..^bundleSuffix.Length] : null;
-
-        if (name is null || !_bundles.TryGetValue(name, out T? bundle))
+        if (fileName.EndsWith(mapSuffix, StringComparison.Ordinal))
         {
-            return new NotFoundFileInfo(subpath);
+            return (fileName[..^mapSuffix.Length], true);
         }
 
-        if (isMap)
-        {
-            return bundle.SourceMap.Length > 0
-                ? new BundleFileInfo(bundle.Name, bundle.SourceMap, bundle.LastModified)
-                : new NotFoundFileInfo(subpath);
-        }
-
-        return new BundleFileInfo(bundle.Name, bundle.MinifiedContent, bundle.LastModified);
+        return fileName.EndsWith(bundleSuffix, StringComparison.Ordinal) ? (fileName[..^bundleSuffix.Length], false) : null;
     }
 
     public IDirectoryContents GetDirectoryContents(string subpath) =>

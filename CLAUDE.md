@@ -51,9 +51,9 @@ BundleConfigurator : IBundleConfigurator
 
 1. `AddBundling()` registers `StyleBundleProvider` and `ScriptBundleProvider` as singletons.
 2. `UseBundling(configure)` runs the configure action (populating the providers), then calls `UseStaticFiles` with a `CompositeFileProvider` that layers the two bundle providers over `WebRootFileProvider`.
-3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing`, then in non-Development environments calls `Minify()` and `UpdateHashes()`. The latter hashes the minified bytes once and derives both `bundle.Version` (8-char lowercase hex SHA-256, used for cache busting) and `bundle.Integrity` (`sha384-<base64>` SRI string). Missing source files throw `FileNotFoundException`.
-4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Any change triggers `RebuildBundle()`, which re-minifies and re-hashes under `_rebuildLock` to serialize concurrent rebuilds. An `IOException` during rebuild is silently swallowed — the bundle retains its previous content until the next change.
-5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production, `GetUrl()` appends `?v={bundle.Version}` for cache busting and the tag helpers stamp `integrity="sha384-..." crossorigin="anonymous"` from `GetIntegrity()`.
+3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing`, then in non-Development environments builds the bundle (`BuildContent()`) and publishes it as one immutable `BundleBuild` snapshot (content, source map, 8-char SHA-256 `Version`, `sha384-` `Integrity`, last-modified), swapped in with a single `Volatile.Write`. Missing source files throw `FileNotFoundException`.
+4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
+5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production they call `GetTag(name)`, which returns the `?v={Version}` URL and the integrity from **one** snapshot. Never read URL and integrity from separate snapshots. `UseBundling` sends `immutable` caching only when a request's `?v=` is the current build (`IsCurrentVersion`); otherwise `no-cache`.
 6. Minified content is served in-memory via `BundleFileInfo : IFileInfo` — no files are written to disk.
 
 ### public api surface — net48
@@ -79,7 +79,7 @@ Internal types:
 
 Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 
-- net10.0: called at startup in `BundleProvider<T>.Minify()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
+- net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
 CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten to absolute paths so stylesheets from different directories compose correctly after bundling.
@@ -90,7 +90,7 @@ JS files are separated by `";" + Environment.NewLine` before concatenation (`Scr
 
 Script bundles emit a V3 source map plus a trailing `//# sourceMappingURL={name}.min.js.map` comment on both TFMs. The map-generation logic (per-file minify loop, pre-minified passthrough with output-line tracking, single trailing `sourceMappingURL`) lives in the TFM-neutral `ScriptMapMinifier.Minify(...)`, sharing `DeferredSourceMap` — both files are compiled into the net48 target via explicit `Compile Include` (like `BundlingOptions.cs`).
 
-- net10.0: `ScriptBundleProvider.Minify()` builds `(sourceUrl, content)` pairs from `env.WebRootPath` and calls the helper; the map is stored on `bundle.SourceMap` and served in-memory at `{name}.min.js.map`.
+- net10.0: `ScriptBundleProvider.BuildContent()` builds `(sourceUrl, content)` pairs from `env.WebRootPath` and calls the helper; the map goes into the bundle's `BundleBuild` snapshot and is served in-memory at `{name}.min.js.map`.
 - net48: `NUglifyScriptTransform` rebuilds the pairs from `BundleResponse.Files` (via `BundleFile.ApplyTransforms()` + `IncludedVirtualPath`) — the transform is handed already-concatenated content, so per-file info must come from `Files` — calls the helper, and stashes the map in the static in-memory `SourceMapStore` keyed by bundle name. `AddScriptBundle` registers one `System.Web.Routing.Route` (inserted at index 0, once) mapping `bundles/js/{name}.min.js.map` to `SourceMapHandler`, which serves the stored map as `application/json` with non-immutable caching. When `BundleResponse.Files` is unavailable (e.g. a unit test setting `Content` directly), the transform falls back to minifying the combined content with no map.
 
 ### tag formatting
@@ -104,7 +104,7 @@ System.Web.Optimization's `DefaultTagFormat` strings verbatim, and on net48 the 
 
 Both TFMs emit `integrity="sha384-<base64>" crossorigin="anonymous"` on production bundle tags. The `sha384-` computation lives in the TFM-neutral `SriHash.Compute(...)` (compiled into net48 via explicit `Compile Include`; uses `SHA384.HashData` on net8/net10 and `SHA384.Create().ComputeHash` on net48 behind `#if NET5_0_OR_GREATER` since the static API is .NET 5+).
 
-- net10.0: `BundleProvider.UpdateHashes()` hashes `bundle.MinifiedContent` at startup into `bundle.Integrity`; tag helpers stamp it.
+- net10.0: `BundleBuild.From()` hashes the minified bytes once per build into both `Version` and `Integrity`; tag helpers stamp it via `GetTag()`.
 - net48: `HtmlHelperExtensions` hashes the served bytes at render time — `bundle.GenerateBundleResponse(context).Content`, which runs the full transform pipeline (so the hash covers the JS `sourceMappingURL` comment). It reads the response System.Web.Optimization has cached (`CacheLookup`), and builds and caches one (`UpdateCache`) only on a miss; the hash is memoised per response ([ADR 0004](docs/decisions/0004-net48-sri-from-the-cached-bundle-response.md)). Renders the tag through `BundleTags`. Falls back to `Styles.Render` / `Scripts.Render` when `BundleTable.EnableOptimizations` is false, the bundle is unregistered, or both optional attributes are off.
 
 ### tests

@@ -180,6 +180,10 @@ Script bundles also emit a [source map](https://developer.mozilla.org/en-US/docs
 
 Bundles are minified at startup and served in-memory — no files are written to disk. In non-Development environments, source files are watched for changes and re-minified automatically without a restart.
 
+Bundle responses at their current `?v=` are cached as `public, max-age=31536000, immutable`. Any other URL (no `?v=`,
+or one from before a rebuild) is sent `no-cache`, so a cache never keeps stale bytes. Rebuilds wait for source files to
+finish being written, and a page always gets a URL and integrity hash from the same build.
+
 Relative `url()` references in CSS files are rewritten to absolute paths before minification, so stylesheets from different directories compose correctly.
 
 Source file paths accept glob patterns:

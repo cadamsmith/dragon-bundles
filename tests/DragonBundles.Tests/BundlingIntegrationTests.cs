@@ -194,17 +194,38 @@ public class BundlingIntegrationTests(BundlingTestFixture fixture) : IClassFixtu
     }
 
     [Fact]
-    public async Task StyleBundle_HasLongLivedCacheControlHeader()
+    public async Task StyleBundle_AtCurrentVersion_IsCachedImmutable()
     {
-        HttpResponseMessage response = await fixture.Client.GetAsync("/bundles/css/site.min.css");
+        string url = fixture.Services.GetRequiredService<StyleBundleProvider>().GetUrl("site");
+        Assert.Contains("?v=", url);
+
+        HttpResponseMessage response = await fixture.Client.GetAsync(url);
         Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]
-    public async Task ScriptBundle_HasLongLivedCacheControlHeader()
+    public async Task ScriptBundle_AtCurrentVersion_IsCachedImmutable()
     {
-        HttpResponseMessage response = await fixture.Client.GetAsync("/bundles/js/app.min.js");
+        string url = fixture.Services.GetRequiredService<ScriptBundleProvider>().GetUrl("app");
+        Assert.Contains("?v=", url);
+
+        HttpResponseMessage response = await fixture.Client.GetAsync(url);
         Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
+    }
+
+    // #82: a URL that doesn't name the current build must never be cached as immutable, or a cache could pin
+    // other bytes to it for a year (e.g. a page rendered just before a rebuild, fetched just after).
+    [Theory]
+    [InlineData("/bundles/css/site.min.css")]
+    [InlineData("/bundles/css/site.min.css?v=00000000")]
+    [InlineData("/bundles/js/app.min.js")]
+    [InlineData("/bundles/js/app.min.js?v=00000000")]
+    public async Task Bundle_WithoutTheCurrentVersion_MustRevalidate(string url)
+    {
+        HttpResponseMessage response = await fixture.Client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
@@ -496,8 +497,8 @@ public class ScriptBundleProviderTests : IDisposable
         ScriptBundleProvider provider = new(env, new BundlingOptions());
         provider.Add("app", "/js/app.js");
 
-        // A reader hammers the served bundle while rebuilds run. MinifiedContent is swapped by
-        // reference, so every read must be either empty or a complete, valid bundle -- never torn.
+        // A reader hammers the served bundle while rebuilds run. Builds are published as whole snapshots and only
+        // from settled, non-empty sources, so every read must be a complete, valid bundle: never torn, never empty.
         using CancellationTokenSource cts = new();
         Exception? readerError = null;
         Task reader = Task.Run(() =>
@@ -509,10 +510,7 @@ public class ScriptBundleProviderTests : IDisposable
                     IFileInfo info = provider.GetFileInfo("/bundles/js/app.min.js");
                     using Stream stream = info.CreateReadStream();
                     string content = new StreamReader(stream).ReadToEnd();
-                    if (content.Length > 0)
-                    {
-                        Assert.StartsWith("var v=", content);
-                    }
+                    Assert.StartsWith("var v=", content);
                 }
             }
             catch (Exception ex)
@@ -553,5 +551,78 @@ public class ScriptBundleProviderTests : IDisposable
 
         Assert.Null(readerError);                          // no torn read / exception under concurrency
         Assert.Contains($"var v={finalValue}", latest);    // converged to the final source (no missed rebuild)
+    }
+
+    // #82: a change event can fire while a file is still being written. Reading then gives empty or truncated text
+    // (not an IOException); that must never be published.
+    [Fact]
+    public async Task Rebuild_WhileASourceIsEmptyMidWrite_KeepsServingThePreviousBuild()
+    {
+        WriteJsFile("/js/app.js", "var v = 1;");
+        using PhysicalFileProvider fileProvider = new(_webRoot);
+        IWebHostEnvironment env = Substitute.For<IWebHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+        env.WebRootPath.Returns(_webRoot);
+        env.WebRootFileProvider.Returns(fileProvider);
+
+        using ScriptBundleProvider provider = new(env, new BundlingOptions()) { RebuildDelay = TimeSpan.FromMilliseconds(30) };
+        provider.Add("app", "/js/app.js");
+        string Served()
+        {
+            using Stream stream = provider.GetFileInfo("/bundles/js/app.min.js").CreateReadStream();
+            return new StreamReader(stream).ReadToEnd();
+        }
+
+        // The file sits empty (a writer truncated it and hasn't written yet) well past the rebuild delay.
+        WriteJsFile("/js/app.js", string.Empty);
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < 600)
+        {
+            Assert.StartsWith("var v=1", Served());
+            await Task.Delay(10);
+        }
+
+        // The write completes: the next settled rebuild publishes it.
+        WriteJsFile("/js/app.js", "var v = 2;");
+        string latest = string.Empty;
+        sw.Restart();
+        while (sw.Elapsed.TotalSeconds < 10 && !(latest = Served()).StartsWith("var v=2", StringComparison.Ordinal))
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.StartsWith("var v=2", latest);
+    }
+
+    [Fact]
+    public async Task Rebuild_PublishesUrlIntegrityAndContentFromTheSameBuild()
+    {
+        WriteJsFile("/js/app.js", "var v = 1;");
+        using PhysicalFileProvider fileProvider = new(_webRoot);
+        IWebHostEnvironment env = Substitute.For<IWebHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+        env.WebRootPath.Returns(_webRoot);
+        env.WebRootFileProvider.Returns(fileProvider);
+
+        using ScriptBundleProvider provider = new(env, new BundlingOptions()) { RebuildDelay = TimeSpan.FromMilliseconds(30) };
+        provider.Add("app", "/js/app.js");
+        (string firstUrl, _) = provider.GetTag("app");
+
+        WriteJsFile("/js/app.js", "var v = 2;");
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 10 && provider.GetTag("app").Url == firstUrl)
+        {
+            await Task.Delay(20);
+        }
+
+        (string url, string integrity) = provider.GetTag("app");
+        using Stream stream = provider.GetFileInfo("/bundles/js/app.min.js").CreateReadStream();
+        byte[] served = new BinaryReader(stream).ReadBytes((int)stream.Length);
+
+        Assert.NotEqual(firstUrl, url);
+        Assert.Equal(SriHash.Compute(served), integrity);
+        Assert.EndsWith("?v=" + Convert.ToHexString(SHA256.HashData(served))[..8].ToLowerInvariant(), url);
+        Assert.True(provider.IsCurrentVersion("/bundles/js/app.min.js", url[(url.IndexOf("?v=", StringComparison.Ordinal) + 3)..]));
+        Assert.False(provider.IsCurrentVersion("/bundles/js/app.min.js", firstUrl[(firstUrl.IndexOf("?v=", StringComparison.Ordinal) + 3)..]));
     }
 }
