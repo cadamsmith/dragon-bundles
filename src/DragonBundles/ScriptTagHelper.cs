@@ -28,7 +28,9 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
         }
         else
         {
-            output.Content.AppendHtml($"{BundleTags.Script(provider.GetUrl(Name), provider.GetIntegrity(Name), Name, options)}\n");
+            // URL (?v=) and integrity from one build, so they can never disagree across a rebuild.
+            (string url, string integrity) = provider.GetTag(Name);
+            output.Content.AppendHtml($"{BundleTags.Script(url, integrity, Name, options)}\n");
         }
     }
 

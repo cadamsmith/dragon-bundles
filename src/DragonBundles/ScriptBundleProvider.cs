@@ -6,7 +6,7 @@ sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions optio
     protected override string ConcatenationToken => ";" + Environment.NewLine;
     protected override ScriptBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 
-    public override void Minify(ScriptBundle bundle)
+    protected override (string Content, string SourceMap) BuildContent(ScriptBundle bundle)
     {
         List<(string, string)> files =
             [.. bundle.SourceFiles.Select(sourceUrl => (sourceUrl, ReadSourceFile(bundle.Name, sourceUrl)))];
@@ -14,12 +14,6 @@ sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions optio
         (string content, string? map) =
             ScriptMapMinifier.Minify(bundle.Name, files, options.ScriptSettings, ConcatenationToken);
 
-        bundle.MinifiedContent = content;
-        if (map is not null)
-        {
-            bundle.SourceMap = map;
-        }
-
-        bundle.LastModified = DateTime.UtcNow;
+        return (content, map ?? string.Empty);
     }
 }

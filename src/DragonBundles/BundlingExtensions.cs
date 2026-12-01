@@ -40,14 +40,18 @@ public static class BundlingExtensions
             ContentTypeProvider = contentTypeProvider,
             OnPrepareResponse = ctx =>
             {
-                // Source maps are named after the bundle, not content-hashed, so they must not
-                // be cached immutably — the minified file they belong to is still fingerprinted.
-                bool isSourceMap = ctx.Context.Request.Path.Value?.EndsWith(".map", StringComparison.Ordinal) == true;
-                if (!webEnv.IsDevelopment()
-                    && ctx.Context.Request.Path.StartsWithSegments("/bundles")
-                    && !isSourceMap)
+                // Only a bundle requested at its current ?v= may be cached as immutable: that URL will never
+                // serve other bytes. Anything else (no ?v=, a stale ?v= from a page rendered before a rebuild,
+                // a source map, which is named after the bundle) must be revalidated, or a cache would keep
+                // the wrong bytes for a year. See docs/decisions/0005-core-bundle-builds-are-published-atomically.md.
+                string path = ctx.Context.Request.Path.Value ?? string.Empty;
+                string? version = ctx.Context.Request.Query["v"];
+                if (!webEnv.IsDevelopment() && ctx.Context.Request.Path.StartsWithSegments("/bundles"))
                 {
-                    ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                    bool current = styles.IsCurrentVersion(path, version) || scripts.IsCurrentVersion(path, version);
+                    ctx.Context.Response.Headers.CacheControl = current
+                        ? "public, max-age=31536000, immutable"
+                        : "no-cache";
                 }
             }
         });
