@@ -9,7 +9,7 @@ namespace DragonBundles.Tests;
 public class ScriptMapMinifierTests
 {
     static (string Content, string? Map) Minify(params (string, string)[] files) =>
-        ScriptMapMinifier.Minify("app", files, new CodeSettings(), ";\n");
+        ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n");
 
     [Fact]
     public void AppendsSourceMappingUrlComment_WhenMinified()

@@ -93,6 +93,10 @@ Script bundles emit a V3 source map plus a trailing `//# sourceMappingURL={name}
 - net10.0: `ScriptBundleProvider.BuildContent()` builds `(sourceUrl, content)` pairs from `env.WebRootPath` and calls the helper; the map goes into the bundle's `BundleBuild` snapshot and is served in-memory at `{name}.min.js.map`.
 - net48: `NUglifyScriptTransform` rebuilds the pairs from `BundleResponse.Files` (via `BundleFile.ApplyTransforms()` + `IncludedVirtualPath`) — the transform is handed already-concatenated content, so per-file info must come from `Files` — calls the helper, and stashes the map in the static in-memory `SourceMapStore` keyed by bundle name. `AddScriptBundle` registers one `System.Web.Routing.Route` (inserted at index 0, once) mapping `bundles/js/{name}.min.js.map` to `SourceMapHandler`, which serves the stored map as `application/json` with non-immutable caching. When `BundleResponse.Files` is unavailable (e.g. a unit test setting `Content` directly), the transform falls back to minifying the combined content with no map.
 
+### bundle addresses
+
+A bundle name starting with `~/` or `/` is the bundle's URL path on both targets (`"~/bundles/jquery"` → `/bundles/jquery`, map at `/bundles/jquery.map`); other names are served under `/bundles/{css|js}/`. The rules live in the TFM-neutral `BundleAddress` (compiled into net48; sticks to APIs .NET Framework has). On ASP.NET Core, path bundles are indexed by root-relative path in `BundleProvider._bundlesByPath`, and `UseBundling`'s `BundleContentTypeProvider` supplies their content type. On net48, each path script bundle gets its own `{path}.map` route (`FixedSourceMapRouteHandler`) ([ADR 0006](docs/decisions/0006-bundle-names-that-are-paths.md)).
+
 ### tag formatting
 
 Both TFMs render bundle tags through the TFM-neutral `BundleTags` (compiled into net48 via explicit `Compile Include`).

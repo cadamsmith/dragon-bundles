@@ -59,6 +59,9 @@ Notes:
   `HostResponse` is `[Serializable]` so it crosses the AppDomain boundary.
 - The pipeline is the classic one (`SimpleWorkerRequest`), not IIS integrated mode. Modules registered only under
   `system.webServer` don't run.
+- `SimpleWorkerRequest` on its own splits a path at its first `/` into FilePath and PathInfo (`/Content/styles` becomes
+  `/Content` + `/styles`). IIS doesn't, and System.Web.Optimization skips requests whose FilePath is a real directory,
+  so a bundle at `~/Content/styles` returned 404 until the host reported paths whole, as IIS does. Keep that override.
 - `InProcessHost.StartCountingBuilds` appends a counting transform to a bundle and evicts its cached response. Tests use
   it to count how often a bundle's transforms run (#81, [ADR 0004](decisions/0004-net48-sri-from-the-cached-bundle-response.md)).
 - All live tests share one host through the `LiveSiteGroup` collection. They must not depend on each other's order.

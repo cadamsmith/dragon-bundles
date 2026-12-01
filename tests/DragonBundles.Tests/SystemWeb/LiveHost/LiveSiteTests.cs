@@ -67,4 +67,46 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Contains("/Scripts/utils.js", map.Text);
         Assert.Contains("/Scripts/app.js", map.Text);
     }
+
+    // #79: bundles named by a path are served at exactly that path on System.Web too.
+    static readonly Regex _pathScript = new("<script src=\"(?<url>/bundles/legacy\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\" crossorigin=\"anonymous\" data-bundle=\"~/bundles/legacy\"></script>");
+
+    // "~/Content/styles" sits under a real folder (Content/), "~/bundles/styles" doesn't: both must work, as
+    // "~/Content/css" does in the MVC 5 project template.
+    [Theory]
+    [InlineData("~/Content/styles", true)]
+    [InlineData("~/bundles/styles", true)]
+    [InlineData("~/bundles/legacy", false)]
+    public void PathBundle_IsServedAtItsPath_WithMatchingIntegrity(string name, bool css)
+    {
+        string path = Regex.Escape(name.TrimStart('~'));
+        Regex pattern = css
+            ? new("<link rel=\"stylesheet\" href=\"(?<url>" + path + "\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\"")
+            : new("<script src=\"(?<url>" + path + "\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\"");
+        Match tag = pattern.Match(Page().Text);
+        Assert.True(tag.Success, $"no tag for {name}");
+
+        HostResponse bundle = site.Host.Get(tag.Groups["url"].Value);
+
+        Assert.True(bundle.Status == 200, $"{tag.Groups["url"].Value}: {bundle.Status} {Describe(bundle)}");
+        Assert.Equal(tag.Groups["sri"].Value, SriHash.Compute(bundle.Body));
+    }
+
+    static string Describe(HostResponse response) =>
+        string.Join("; ", response.Headers.Select(h => $"{h.Key}: {h.Value}"))
+        + " | " + new string([.. response.Text.Take(400)]);
+
+    [Fact]
+    public void PathScriptBundle_ServesItsSourceMapNextToIt()
+    {
+        Match tag = _pathScript.Match(Page().Text);
+        string js = site.Host.Get(tag.Groups["url"].Value).Text;
+        Assert.EndsWith("//# sourceMappingURL=legacy.map", js.TrimEnd());
+
+        HostResponse map = site.Host.Get("/bundles/legacy.map");
+
+        Assert.Equal(200, map.Status);
+        Assert.StartsWith("application/json", map.Headers["Content-Type"], StringComparison.Ordinal);
+        Assert.Contains("/Scripts/utils.js", map.Text);
+    }
 }

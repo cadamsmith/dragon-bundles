@@ -17,22 +17,24 @@ static class ScriptMapMinifier
     /// Minifies <paramref name="files"/> (in order) into one bundle.
     /// </summary>
     /// <returns>
-    /// The minified bundle content — with a trailing <c>//# sourceMappingURL={name}.min.js.map</c>
+    /// The minified bundle content — with a trailing <c>//# sourceMappingURL={bundleFileName}.map</c>
     /// comment when at least one file produced mappings — and the map JSON, or <c>null</c> when no
     /// file was minified (a bundle of only pre-minified files carries no map).
     /// </returns>
     public static (string Content, string? Map) Minify(
-        string bundleName,
+        string bundleFileName,
         IReadOnlyList<(string SourceUrl, string Content)> files,
         CodeSettings settings,
         string concatenationToken)
     {
-        string mapFileName = $"{bundleName}.min.js.map";
+        // bundleFileName is the bundle's last URL segment (BundleAddress.ScriptFileName): "app.min.js", or
+        // "jquery" for a bundle served at a path. The map sits next to it, and the comment is relative to it.
+        string mapFileName = $"{bundleFileName}.map";
 
         StringWriter mapWriter = new();
         V3SourceMap inner = new(mapWriter) { MakePathsRelative = false };
         DeferredSourceMap sourceMap = new(inner);
-        sourceMap.StartPackage($"{bundleName}.min.js", mapFileName);
+        sourceMap.StartPackage(bundleFileName, mapFileName);
 
         CodeSettings mapSettings = settings.Clone();
         mapSettings.SymbolsMap = sourceMap;

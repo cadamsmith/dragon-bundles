@@ -12,15 +12,15 @@ public static class HtmlHelperExtensions
 {
     /// <summary>Renders the CSS bundle registered under <paramref name="name"/>.</summary>
     /// <param name="helper">The view's <c>Html</c> helper.</param>
-    /// <param name="name">The bundle name passed to <c>AddStyleBundle</c>.</param>
+    /// <param name="name">The bundle name (or path) passed to <c>AddStyleBundle</c>.</param>
     public static IHtmlString StyleBundle(this HtmlHelper helper, string name) =>
-        Render($"~/bundles/css/{name}", name, css: true);
+        Render(BundleCollectionExtensions.VirtualPath(name, css: true), name, css: true);
 
     /// <summary>Renders the JavaScript bundle registered under <paramref name="name"/>.</summary>
     /// <param name="helper">The view's <c>Html</c> helper.</param>
-    /// <param name="name">The bundle name passed to <c>AddScriptBundle</c>.</param>
+    /// <param name="name">The bundle name (or path) passed to <c>AddScriptBundle</c>.</param>
     public static IHtmlString ScriptBundle(this HtmlHelper helper, string name) =>
-        Render($"~/bundles/js/{name}", name, css: false);
+        Render(BundleCollectionExtensions.VirtualPath(name, css: false), name, css: false);
 
     static IHtmlString Render(string virtualPath, string name, bool css)
     {

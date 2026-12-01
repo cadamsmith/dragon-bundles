@@ -6,7 +6,7 @@ In development, source files are served individually for easy debugging. In prod
 
 ## why dragon-bundles
 
-- **A migration bridge.** Bundle names and registration shape stay the same across .NET Framework and .NET Core. Modernize a legacy MVC5 app one step at a time without rewriting your view layer — swap the registration and rendering calls, keep the bundle names.
+- **A migration bridge.** Bundle names, registration shape and bundle URLs stay the same across .NET Framework and .NET Core. Register a bundle at the path your `BundleConfig` already uses (`"~/bundles/jquery"`) and it is served at exactly that URL on both. Modernize a legacy MVC5 app one step at a time without rewriting your view layer or breaking anything that requests the old URLs.
 - **Kills WebGrease on classic ASP.NET.** `System.Web.Optimization` still ships the abandoned WebGrease minifier, which struggles with modern CSS/JS. DragonBundles drops in [NUglify](https://github.com/trullock/NUglify) as a replacement with no other code changes.
 - **Secure by default.** Production bundles are emitted with a [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash and `crossorigin` attribute automatically.
 - **Zero build step, zero files on disk.** Bundles are built in-memory at startup and served through the pipeline. No node, no webpack, no generated artifacts to commit.
@@ -43,14 +43,35 @@ dotnet add package DragonBundles
 
 ## migrating from system.web to asp.net core
 
-This is what DragonBundles is built for. Because bundle names are identical across both runtimes, upgrading is a mechanical swap rather than a rewrite:
+This is what DragonBundles is built for. Give each bundle the path your `BundleConfig` already uses, and its URL
+stays the same before, during and after the move:
+
+```csharp
+// BundleConfig.cs today (System.Web.Optimization)
+bundles.Add(new ScriptBundle("~/bundles/jquery").Include("~/Scripts/jquery-3.7.1.js"));
+bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", "~/Content/site.css"));
+```
 
 | | classic ASP.NET (net48) | ASP.NET Core (net8 / net10) |
 |---|---|---|
-| register | `bundles.AddStyleBundle("site", ...)` | `bundles.AddStyleBundle("site", ...)` |
-| render | `@Html.StyleBundle("site")` | `<style-bundle name="site">` |
+| register | `bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-3.7.1.js")` | `bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-3.7.1.js")` |
+| render | `@Html.ScriptBundle("~/bundles/jquery")` | `<script-bundle name="~/bundles/jquery">` |
+| served at | `/bundles/jquery?v=...` | `/bundles/jquery?v=...` |
+| source map | `/bundles/jquery.map` | `/bundles/jquery.map` |
 
-The bundle name (`"site"`) never changes, so your migration is confined to the registration and rendering calls — everything referencing bundles by name keeps working.
+- **A name that starts with `~/` or `/` is the bundle's URL.** `"~/bundles/jquery"` and `"/bundles/jquery"` are the
+  same bundle. Any other name (`"site"`) is served under the library's own prefix instead:
+  `/bundles/css/site.min.css` on ASP.NET Core, `/bundles/css/site` on classic ASP.NET.
+- Source files can be written as `BundleConfig` writes them (`~/Scripts/app.js`) on both targets. On ASP.NET Core they
+  are read from `wwwroot`, so move `Scripts/` and `Content/` there with the same folder names.
+- Only the registration and rendering calls change. Pages, other sites and tests that request the bundle URLs keep
+  working.
+- To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](#tag-attributes)).
+
+Not supported: `{version}` tokens and `IncludeDirectory`; list the files explicitly instead. Mind the order: on
+classic ASP.NET, System.Web's own ordering rules still apply (`BundleCollection.FileSetOrderList` moves files like
+`jquery*` and `reset.css` first), while ASP.NET Core bundles files exactly in the order you list them. List them in the
+order the legacy app actually served.
 
 ## feature parity
 

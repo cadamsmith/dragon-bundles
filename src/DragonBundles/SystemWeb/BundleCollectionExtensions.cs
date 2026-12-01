@@ -26,13 +26,23 @@ public static class BundleCollectionExtensions
         return bundles;
     }
 
+    /// <summary>The virtual path a bundle is registered at: the name itself when it is a path (#79), otherwise under
+    /// <c>~/bundles/css/</c> or <c>~/bundles/js/</c>.</summary>
+    internal static string VirtualPath(string name, bool css) =>
+        BundleAddress.IsPath(name)
+            ? BundleAddress.ToAppRelative(name)
+            : (css ? "~/bundles/css/" : "~/bundles/js/") + name;
+
     /// <summary>Registers a CSS bundle using NUglify minification.</summary>
     /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
-    /// <param name="name">Bundle name. Served at <c>~/bundles/css/{name}</c>.</param>
+    /// <param name="name">
+    /// Bundle name, served at <c>~/bundles/css/{name}</c>; or a path such as <c>~/Content/css</c>, served at exactly
+    /// that path (the URL a <c>BundleConfig</c> used).
+    /// </param>
     /// <param name="files">Source file virtual paths (e.g. <c>~/Content/site.css</c>).</param>
     public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name, params string[] files)
     {
-        StyleBundle bundle = new($"~/bundles/css/{name}");
+        StyleBundle bundle = new(Register(name, css: true));
         bundle.Transforms.Clear();
         bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
         foreach (string file in files)
@@ -46,25 +56,69 @@ public static class BundleCollectionExtensions
 
     /// <summary>Registers a JavaScript bundle using NUglify minification.</summary>
     /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
-    /// <param name="name">Bundle name. Served at <c>~/bundles/js/{name}</c>.</param>
+    /// <param name="name">
+    /// Bundle name, served at <c>~/bundles/js/{name}</c>; or a path such as <c>~/bundles/jquery</c>, served at exactly
+    /// that path, with its source map at <c>{path}.map</c>.
+    /// </param>
     /// <param name="files">Source file virtual paths (e.g. <c>~/Scripts/app.js</c>).</param>
     public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name, params string[] files)
     {
-        ScriptBundle bundle = new($"~/bundles/js/{name}");
+        string virtualPath = Register(name, css: false);
+        ScriptBundle bundle = new(virtualPath);
         bundle.Transforms.Clear();
-        bundle.Transforms.Add(new NUglifyScriptTransform(name, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
+        string mapKey = BundleAddress.IsPath(name) ? virtualPath : name;
+        bundle.Transforms.Add(new NUglifyScriptTransform(mapKey, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
         foreach (string file in files)
         {
             bundle.Include(file);
         }
 
         bundles.Add(bundle);
-        EnsureSourceMapRoute();
+        if (BundleAddress.IsPath(name))
+        {
+            EnsurePathSourceMapRoute(virtualPath);
+        }
+        else
+        {
+            EnsureSourceMapRoute();
+        }
+
         return bundles;
+    }
+
+    static string Register(string name, bool css)
+    {
+        if (BundleAddress.IsPath(name))
+        {
+            BundleAddress.Validate(name);
+        }
+
+        return VirtualPath(name, css);
     }
 
     static readonly object _sourceMapRouteLock = new();
     static bool _sourceMapRouteRegistered;
+    static readonly HashSet<string> _pathSourceMapRoutes = new(StringComparer.OrdinalIgnoreCase);
+
+    // One route per script bundle served at a path: "{path}.map" (e.g. bundles/jquery.map), which is where the
+    // bundle's `//# sourceMappingURL=jquery.map` comment resolves. Inserted at index 0, like the shared route.
+    static void EnsurePathSourceMapRoute(string virtualPath)
+    {
+        lock (_sourceMapRouteLock)
+        {
+            if (!_pathSourceMapRoutes.Add(virtualPath))
+            {
+                return;
+            }
+
+            string url = BundleAddress.ToRootRelative(virtualPath).TrimStart('/') + ".map";
+            Route route = new(url, new FixedSourceMapRouteHandler(virtualPath));
+            using (RouteTable.Routes.GetWriteLock())
+            {
+                RouteTable.Routes.Insert(0, route);
+            }
+        }
+    }
 
     // Registers a single route that serves every JS bundle's source map at
     // `bundles/js/{name}.min.js.map` — the path the browser resolves from the bundle's
