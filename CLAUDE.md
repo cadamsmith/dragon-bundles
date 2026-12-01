@@ -138,6 +138,11 @@ net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-l
 precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and
 the reasons for each are in [docs/testing.md](docs/testing.md).
 
+`samples/CoreSite` is the ASP.NET Core counterpart of `samples/Mvc5Site`. Keep their shared bundle registrations
+identical, and keep `CoreSite/wwwroot/{Content,Scripts}` in step with the MVC sample's files: the `e2e-browser` CI job
+(`eng/e2e/`) checks both in IIS, Kestrel and Chromium and compares their bundle URLs. The user-facing guide built on
+them is [docs/migration-walkthrough.md](docs/migration-walkthrough.md).
+
 ## decisions
 
 Non-obvious decisions and platform facts that shaped the code are recorded as ADRs in [docs/decisions/](docs/decisions/)

@@ -2,6 +2,7 @@
 #   http://localhost:8080/            the site at a root
 #   http://localhost:8081/legacyapp/  the site as an application under a virtual directory
 # Installs IIS if needed. Windows (Server) only; meant for CI. Build the solution in Release first.
+# Run it with Windows PowerShell 5.1 (powershell.exe): pwsh 7 has no IIS: drive.
 param(
     [string]$Source = (Join-Path $PSScriptRoot '..\..\samples\Mvc5Site')
 )

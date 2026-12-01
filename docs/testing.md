@@ -11,6 +11,8 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 | Unit tests, classic ASP.NET | `tests/DragonBundles.Tests/SystemWeb/` | net48 (Windows) | transforms, registration, source-map handler, tag format |
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |
 | Live System.Web host, classic ASP.NET | `SystemWeb/LiveHost/` + `samples/Mvc5Site/Testing/InProcessHost.cs` | net48 (Windows) | rendering, SRI against served bytes, CSS url rebasing, source-map serving, bundle build counts |
+| Live System.Web, debug mode and hot reload | `SystemWeb/LiveHost/DebugModeTests`, `HotReloadTests` (`SiteCopyFixture`) | net48 (Windows) | per-file tags with `debug="true"`; a source edit rebuilding the bundle with a matching SRI |
+| Real hosts in a real browser | `eng/e2e/` (`start-iis.ps1`, `start-core.ps1`, `check.mjs`), CI job `e2e-browser` | Windows CI | IIS integrated mode, virtual directories / PathBase, SRI accepted by Chromium, CSS and scripts applied, source maps resolving as devtools does, same URLs on both targets |
 | View precompilation, classic ASP.NET | `samples/Mvc5Site` + `eng/precompile-mvc5-sample.ps1` | Windows CI, at MVC 5.3.0 and at the 5.0.0 floor | views that don't compile against the public API with an old C# compiler, or against the oldest supported MVC |
 
 ## samples/Mvc5Site
@@ -66,7 +68,37 @@ Notes:
   it to count how often a bundle's transforms run (#81, [ADR 0004](decisions/0004-net48-sri-from-the-cached-bundle-response.md)).
 - All live tests share one host through the `LiveSiteGroup` collection. They must not depend on each other's order.
 
+## site copies
+
+`SiteCopyFixture` copies `samples/Mvc5Site` (without `obj/`) to a temp folder and hosts the copy, optionally with a
+transformed `Web.config`. `DebugSiteFixture` flips `debug="false"` to `"true"`. `EditableSiteFixture` lets a test
+edit source files. Each copy is its own ASP.NET application, so it can't disturb the shared `LiveSiteFixture`.
+
+## browser checks (eng/e2e)
+
+The `e2e-browser` CI job builds in Release, then:
+
+1. `start-iis.ps1` installs IIS with ASP.NET 4.x if needed, and hosts the MVC 5 sample in an integrated-pipeline app
+   pool twice: at the root of `:8080`, and as the application `/legacyapp` under an empty site on `:8081`.
+2. `start-core.ps1` runs the ASP.NET Core sample (Production) on `:5080`, and on `:5081` with `--PathBase=/coreapp`.
+3. `check.mjs` (Playwright, headless Chromium) opens each and fails on:
+   - any console error or failed request (a rejected SRI hash is both);
+   - scripts that didn't run (`window.dragonReady`), or CSS that didn't apply, including the image a rewritten
+     `url()` points at;
+   - a source map or map source that doesn't resolve the way devtools resolves it;
+   - any `~/` bundle served at different paths by the two apps.
+
+To run it locally against the Core sample:
+
+```sh
+dotnet build -c Release
+cd samples/CoreSite && ASPNETCORE_ENVIRONMENT=Production dotnet bin/Release/net10.0/CoreSite.dll --urls http://localhost:5080 &
+cd eng/e2e && npm ci && npx playwright install chromium
+E2E_TARGETS='[{"name":"core","url":"http://localhost:5080/"}]' node check.mjs
+```
+
 ## what is not covered yet
 
-- IIS integrated-mode specifics, and a real browser checking the SRI and source maps. #55 tracks the rest of the
-  end-to-end checklist.
+- Browsers other than Chromium.
+- Hot reload on IIS itself. It is covered on the in-process System.Web host, which uses the same file-dependency
+  cache, and on Kestrel through the provider tests.

@@ -96,8 +96,10 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release -p:ContinuousIntegrationBuild=true
 
+      # Windows PowerShell 5.1: in pwsh 7, WebAdministration loads through a compatibility session and the IIS:
+      # drive doesn't exist.
       - name: Host the MVC 5 sample in IIS
-        shell: pwsh
+        shell: powershell
         run: ./eng/e2e/start-iis.ps1
 
       - name: Run the ASP.NET Core sample on Kestrel
