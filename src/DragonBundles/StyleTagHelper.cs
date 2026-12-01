@@ -11,6 +11,11 @@ public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironmen
     [HtmlAttributeName("name")]
     public required string Name { get; set; }
 
+    /// <summary>The current view context, supplied by Razor. Used to prefix the request's <c>PathBase</c>.</summary>
+    [ViewContext]
+    [HtmlAttributeNotBound]
+    public ViewContext? ViewContext { get; set; }
+
     /// <inheritdoc />
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
@@ -19,19 +24,22 @@ public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironmen
         output.TagName = null;
         output.SuppressOutput();
 
+        // Bundle and source URLs are root-relative; an app under a virtual directory or UsePathBase("/myapp")
+        // serves them under its PathBase, so the tags must point there (#92).
+        string pathBase = ViewContext?.HttpContext.Request.PathBase.Value ?? string.Empty;
+
         if (env.IsEnvironment(Environments.Development))
         {
             foreach (string url in provider.GetSourceUrls(Name))
             {
-                output.Content.AppendHtml(BundleTags.Link(url, string.Empty, Name, options));
+                output.Content.AppendHtml(BundleTags.Link(pathBase + url, string.Empty, Name, options));
             }
         }
         else
         {
             // URL (?v=) and integrity from one build, so they can never disagree across a rebuild.
             (string url, string integrity) = provider.GetTag(Name);
-            output.Content.AppendHtml($"{BundleTags.Link(url, integrity, Name, options)}\n");
+            output.Content.AppendHtml($"{BundleTags.Link(pathBase + url, integrity, Name, options)}\n");
         }
     }
-
 }

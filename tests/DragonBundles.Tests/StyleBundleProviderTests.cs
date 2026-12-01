@@ -296,7 +296,8 @@ public class StyleBundleProviderTests : IDisposable
         IFileInfo fileInfo = provider.GetFileInfo("/bundles/css/site.min.css");
         using Stream stream = fileInfo.CreateReadStream();
         string content = new StreamReader(stream).ReadToEnd();
-        Assert.Contains("/css/images/bg.png", content);
+        // Relative to the bundle at /bundles/css/, so it also resolves under a PathBase (#92).
+        Assert.Contains("url(../../css/images/bg.png)", content);
     }
 
     [Fact]
@@ -309,7 +310,7 @@ public class StyleBundleProviderTests : IDisposable
         IFileInfo fileInfo = provider.GetFileInfo("/bundles/css/theme.min.css");
         using Stream stream = fileInfo.CreateReadStream();
         string content = new StreamReader(stream).ReadToEnd();
-        Assert.Contains("/css/images/arrow.png", content);
+        Assert.Contains("url(../../css/images/arrow.png)", content);
     }
 
     [Fact]
@@ -323,8 +324,8 @@ public class StyleBundleProviderTests : IDisposable
         IFileInfo fileInfo = provider.GetFileInfo("/bundles/css/site.min.css");
         using Stream stream = fileInfo.CreateReadStream();
         string content = new StreamReader(stream).ReadToEnd();
-        Assert.Contains("/css/a-bg.png", content);
-        Assert.Contains("/img/b-bg.png", content);
+        Assert.Contains("url(../../css/a-bg.png)", content);
+        Assert.Contains("url(../../img/b-bg.png)", content);
     }
 
     [Fact]
@@ -425,5 +426,30 @@ public class StyleBundleProviderTests : IDisposable
 
         Assert.NotEqual(initialContent, updatedContent);
         Assert.Contains("42px", updatedContent);
+    }
+
+    [Theory]
+    [InlineData("/css/img/x.png", "/bundles/css/", "../../css/img/x.png")]
+    [InlineData("/Content/img/x.png", "/Content/", "img/x.png")]
+    [InlineData("/Content/img/x.png", "/bundles/", "../Content/img/x.png")]
+    [InlineData("/x.png", "/bundles/css/", "../../x.png")]
+    [InlineData("/fonts/a.eot?#iefix", "/bundles/css/", "../../fonts/a.eot?#iefix")]
+    public void MakeRelative_ResolvesBackToTheTarget(string target, string from, string expected)
+    {
+        string relative = StyleBundleProvider.MakeRelative(target, from);
+
+        Assert.Equal(expected, relative);
+        Assert.Equal(target, new Uri(new Uri("http://h" + from), relative).PathAndQuery + new Uri(new Uri("http://h" + from), relative).Fragment);
+    }
+
+    [Fact]
+    public void Add_PathBundle_RebasesRelativeToThePath()
+    {
+        WriteCssFile("/Content/site.css", "body { background: url(img/bg.png); }");
+        StyleBundleProvider provider = MakeProvider(Environments.Production);
+        provider.Add("~/Content/css", "~/Content/site.css");
+
+        using Stream stream = provider.GetFileInfo("/Content/css").CreateReadStream();
+        Assert.Contains("url(img/bg.png)", new StreamReader(stream).ReadToEnd());
     }
 }

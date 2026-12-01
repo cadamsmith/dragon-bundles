@@ -58,7 +58,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     static string Key(string name) => BundleAddress.IsPath(name) ? BundleAddress.ToRootRelative(name) : name;
 
     /// <summary>The bundle's URL path, without <c>?v=</c>.</summary>
-    string BaseUrl(string key) => BundleAddress.IsPath(key) ? key : $"{bundleDirectory}{key}.min.{Extension}";
+    protected string BaseUrl(string key) => BundleAddress.IsPath(key) ? key : $"{bundleDirectory}{key}.min.{Extension}";
 
     // Builds the bundle and publishes the result in one reference assignment.
     void Publish(T bundle)
@@ -208,7 +208,8 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         }
     }
 
-    protected virtual string TransformFileContent(string content, string sourceUrl) => content;
+    /// <summary>Rewrites one source file before bundling. <paramref name="bundleUrl"/> is where the bundle is served (no <c>?v=</c>).</summary>
+    protected virtual string TransformFileContent(string content, string sourceUrl, string bundleUrl) => content;
 
     protected string ReadSourceFile(string bundleName, string sourceUrl)
     {
@@ -218,7 +219,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             throw new FileNotFoundException(
                 $"Bundle '{bundleName}': source file '{sourceUrl}' not found.", path);
         }
-        return TransformFileContent(File.ReadAllText(path), sourceUrl);
+        return TransformFileContent(File.ReadAllText(path), sourceUrl, BaseUrl(bundleName));
     }
 
     protected string ReadSourceFiles(Bundle bundle) =>

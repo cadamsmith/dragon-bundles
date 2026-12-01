@@ -14,3 +14,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0004](0004-net48-sri-from-the-cached-bundle-response.md) | net48 SRI is read from the cached bundle response, not rebuilt per render |
 | [0005](0005-core-bundle-builds-are-published-atomically.md) | ASP.NET Core bundle builds are immutable snapshots published from settled sources; immutable caching only at the current `?v=` |
 | [0006](0006-bundle-names-that-are-paths.md) | A bundle name starting with `~/` or `/` is the bundle's URL, on both targets |
+| [0007](0007-pathbase-and-bundle-relative-css-urls.md) | Tags honour `PathBase`; CSS `url()`s are rebased relative to the bundle's URL |

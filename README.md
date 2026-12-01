@@ -205,7 +205,7 @@ Bundle responses at their current `?v=` are cached as `public, max-age=31536000,
 or one from before a rebuild) is sent `no-cache`, so a cache never keeps stale bytes. Rebuilds wait for source files to
 finish being written, and a page always gets a URL and integrity hash from the same build.
 
-Relative `url()` references in CSS files are rewritten to absolute paths before minification, so stylesheets from different directories compose correctly.
+Relative `url()` references in CSS files are rewritten relative to the bundle's URL before minification, so stylesheets from different directories compose correctly, including when the app runs under a virtual directory or `UsePathBase`. The tag helpers also prefix the request's `PathBase`.
 
 Source file paths accept glob patterns:
 
