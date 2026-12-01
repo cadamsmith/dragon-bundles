@@ -70,8 +70,9 @@ other cases:
 
 - **A new ASP.NET Core app:** [WebOptimizer](https://github.com/ligershark/WebOptimizer) and
   [Smidge](https://github.com/Shazwazza/Smidge) are established runtime bundlers for ASP.NET Core, and Smidge released
-  5.1.0 in November 2026. Both run on ASP.NET Core only (their current packages target `net8.0` and `net10.0`), so
-  neither can serve the legacy app while it is still on System.Web.
+  5.1.0 in November 2026. [Bundling](https://github.com/adams85/bundling) (`Karambolo.AspNetCore.Bundling`) was built as
+  a .NET Core replacement for System.Web.Optimization, with a similar API, and released 3.10.3 in November 2026. All
+  three run on ASP.NET Core only, so none of them can serve the legacy app while it is still on System.Web.
 - **Bundling at build time:** [BundlerMinifier](https://github.com/madskristensen/BundlerMinifier) writes bundled files
   during the build and also works in .NET Framework projects. Its last NuGet release was 3.2.449, in June 2020.
 - **A frontend with a node toolchain:** Vite or esbuild do far more than any of these (modules, TypeScript, tree
