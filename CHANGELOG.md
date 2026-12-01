@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.5.2 (2026-12-01)
 
 ### fixed
 - The dragon art in the README renders on nuget.org. It was a raw HTML `<pre>` block, which nuget.org shows as escaped
