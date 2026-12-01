@@ -1,0 +1,45 @@
+# changelog
+
+## 0.5.0
+
+### added
+- **Bundles keep their URLs across the migration.** A bundle name that starts with `~/` or `/` is the bundle's URL
+  on both targets: `AddScriptBundle("~/bundles/jquery", ...)` is served at `/bundles/jquery`, with its source map at
+  `/bundles/jquery.map`. Plain names keep their URLs. (#79, ADR 0006)
+- `BundlingOptions.EmitIntegrity` and `EmitDataBundle` (default `true`). With both off, tags are exactly
+  `Styles.Render` / `Scripts.Render`'s. (#80, ADR 0002)
+- `BundlingOptions.PreserveFileOrder` (classic ASP.NET, opt-in): bundle files in the listed order instead of
+  System.Web's `FileSetOrderList` order, as ASP.NET Core does. (#93, ADR 0008)
+- ASP.NET Core accepts `BundleConfig`-style `~/` source paths (`~/Scripts/app.js`).
+- [Migration walkthrough](docs/migration-walkthrough.md), with before and after sample apps that CI checks in IIS,
+  Kestrel and Chromium.
+
+### fixed
+- **Virtual directories / `UsePathBase` on ASP.NET Core:** tags now include the request's `PathBase`. CSS `url()`s and
+  source-map `sources` are written relative to the bundle, so they resolve under any base path. (#92, ADR 0007)
+- **IIS virtual directories on classic ASP.NET:** CSS `url()`s in bundles missed the virtual directory (System.Web's
+  `CssRewriteUrlTransform` writes root-absolute URLs). Style bundles now use the same bundle-relative rewriting as
+  ASP.NET Core. (ADR 0007)
+- **classic ASP.NET performance:** rendering a bundle tag no longer rebuilds (re-minifies and re-maps) the bundle on
+  every page view; the SRI hash comes from System.Web's cached response. (#81, ADR 0004)
+- **ASP.NET Core rebuilds** are published as one snapshot, so content, `?v=` and integrity always agree. A file still
+  being written is no longer published (an empty bundle could go live). (#82, ADR 0005)
+- The source-map route on classic ASP.NET is registered before it is reported as registered (a race between parallel
+  registrations). (#86)
+
+### changed
+- **ASP.NET Core:** a bundle requested at anything but its current `?v=` (including no `?v=`) is sent
+  `Cache-Control: no-cache` instead of `immutable`, so caches can't keep stale bytes. Tags always emit `?v=`. (#82)
+- Bundled CSS contains `../`-relative `url()`s instead of root-absolute ones, and source maps list sources relative to
+  the map. Both resolve to the same files. (#92)
+- classic ASP.NET dependency floors lowered: `Microsoft.AspNet.Mvc` 5.0.0 (was 5.3.0), `Newtonsoft.Json` 13.0.1 (was
+  13.0.4). (#83, ADR 0003)
+
+## 0.4.1
+
+### fixed
+- `@Html.StyleBundle` / `@Html.ScriptBundle` didn't compile (CS0176). Every classic ASP.NET public method is now a
+  classic `this` extension method. (#78, ADR 0001)
+
+### added
+- net8.0 target, JS source maps and SRI on classic ASP.NET (shipped after 0.4.0, released with this fix).

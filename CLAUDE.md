@@ -83,7 +83,7 @@ Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
-CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute), so they resolve under any `PathBase`. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
+CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
 JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
 

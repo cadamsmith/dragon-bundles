@@ -80,8 +80,8 @@ In views (add `DragonBundles` to `Views/Web.config`'s namespaces, or `@using Dra
 Deploy and compare with step 1. With both attribute options off, the tags are `Styles.Render`'s and
 `Scripts.Render`'s own ([ADR 0002](decisions/0002-optional-tag-attributes.md)). The bundle URLs are the same paths.
 The bundle *bytes* differ, for two reasons. NUglify replaces WebGrease as the minifier. And DragonBundles rewrites
-relative CSS `url()`s (System.Web's `CssRewriteUrlTransform`), which a legacy `BundleConfig` may not have done; check
-that images and fonts still load. The files and their order are the same.
+relative CSS `url()`s relative to the bundle, which a legacy `BundleConfig` may not have done (or did with
+`CssRewriteUrlTransform`, which breaks under a virtual directory). Check that images and fonts still load. The files and their order are the same.
 
 This is a good place to stop for a while: the legacy app now runs on the same bundle definitions it will have on
 ASP.NET Core, and it can minify modern CSS/JS that WebGrease rejected.

@@ -105,7 +105,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 | Subresource Integrity + `crossorigin` (optional) | ✓ | ✓ |
 | JS source maps | ✓ | ✓ |
 | ASI-safe JS concatenation | ✓ | ✓ |
-| CSS relative `url()` rebasing | ✓ (`CssRewriteUrlTransform`) | ✓ (custom rebasing) |
+| CSS relative `url()` rebasing (works under a virtual directory) | ✓ | ✓ |
 | Hot reload on source change | ✓ (System.Web cache invalidation) | ✓ (file watcher, non-Development) |
 | Glob patterns in file lists | System.Web native wildcards | ✓ recursive (`**`) |
 | Files written to disk | none | none |
