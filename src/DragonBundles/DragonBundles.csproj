@@ -10,8 +10,8 @@
     <PackageId>DragonBundles</PackageId>
     <Version>0.5.0</Version>
     <Authors>cadamsmith</Authors>
-    <Description>CSS and JS bundling and minification for ASP.NET Core and ASP.NET 4.x.</Description>
-    <PackageTags>bundling;minification;css;js;asp.net</PackageTags>
+    <Description>CSS and JS bundling and minification for classic ASP.NET (System.Web, .NET Framework 4.8) and ASP.NET Core, with the same bundle URLs on both: move an MVC 5 app to ASP.NET Core without changing a bundle URL. Replaces WebGrease with NUglify in System.Web.Optimization; Subresource Integrity, source maps and cache busting built in.</Description>
+    <PackageTags>bundling;minification;css;javascript;aspnetcore;aspnet;mvc5;system.web.optimization;webgrease;nuglify;sri;migration</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/cadamsmith/dragon-bundles</RepositoryUrl>

@@ -42,7 +42,7 @@ silent breaking change.
   differs by target: net48 bundles are ordinary System.Web bundles, so `BundleCollection.FileSetOrderList` still
   reorders known files (jquery, reset, normalize...). ASP.NET Core keeps the listed order. The README tells users to
   list files in the order the legacy app served them.
-- `PathBase` is still not prepended to bundle URLs on ASP.NET Core. That is pre-existing and unchanged here.
+- `PathBase` was still not prepended to bundle URLs on ASP.NET Core when this was written. Fixed since by [ADR 0007](0007-pathbase-and-bundle-relative-css-urls.md).
 - Tests: `PathBundleTests` and `BundleAddressTests` (ASP.NET Core, TestServer), `BundleCollectionExtensionsTests`
   (net48 registration and map route), and `LiveSiteTests.PathBundle_*` (net48 on the real System.Web pipeline via
   `samples/Mvc5Site`).

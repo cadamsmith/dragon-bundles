@@ -24,14 +24,19 @@ dotnet run -c Release
 
 ## Result
 
+Run on 2026-12-01 with NUglify 1.24.1 (the version DragonBundles 0.5.0 depends on) and WebGrease 1.6.0:
+
 ```
 file             orig   WebGrease                 NUglify
 ------------------------------------------------------------------------------
-classic.css       195      113 B  -42.1%    0.51ms   106 B  -45.6%    0.43ms
-classic.js        319      184 B  -42.3%    0.66ms   184 B  -42.3%    0.72ms
-modern.css        352   FAILED (8 err)               275 B  -21.9%    0.09ms
-modern.js         465   FAILED (threw)               304 B  -34.6%    0.24ms
+classic.css       195      113 B  -42.1%    0.56ms   106 B  -45.6%    0.44ms
+classic.js        319      184 B  -42.3%    0.62ms   184 B  -42.3%    0.71ms
+modern.css        352   FAILED (8 err)               275 B  -21.9%    0.12ms
+modern.js         465   FAILED (threw)               297 B  -36.1%    0.30ms
 ```
+
+The corpus is four small files, so treat the sizes and timings as illustrative. The pass/fail column is the result
+that matters.
 
 ## Takeaway
 
