@@ -13,3 +13,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0003](0003-net48-dependency-floors.md) | net48 dependency floors: MVC 5.0.0, Web.Optimization 1.1.3, Newtonsoft.Json 13.0.1 |
 | [0004](0004-net48-sri-from-the-cached-bundle-response.md) | net48 SRI is read from the cached bundle response, not rebuilt per render |
 | [0005](0005-core-bundle-builds-are-published-atomically.md) | ASP.NET Core bundle builds are immutable snapshots published from settled sources; immutable caching only at the current `?v=` |
+| [0006](0006-bundle-names-that-are-paths.md) | A bundle name starting with `~/` or `/` is the bundle's URL, on both targets |

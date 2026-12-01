@@ -1,4 +1,5 @@
 using System.Web.Optimization;
+using System.Web.Routing;
 using NUglify.Css;
 using NUglify.JavaScript;
 
@@ -154,4 +155,42 @@ public class BundleCollectionExtensionsTests
 
         Assert.Same(bundles, result);
     }
+
+    // #79: a name that is a path is the bundle's virtual path.
+    [Theory]
+    [InlineData("~/Content/css", "~/Content/css")]
+    [InlineData("/Content/site", "~/Content/site")]
+    public void AddStyleBundle_WithAPath_RegistersAtThatPath(string name, string virtualPath)
+    {
+        BundleCollection bundles = MakeBundles();
+
+        bundles.AddStyleBundle(name, "~/Content/site.css");
+
+        Assert.IsType<StyleBundle>(bundles.GetBundleFor(virtualPath));
+        Assert.Null(bundles.GetBundleFor("~/bundles/css" + virtualPath.Substring(1)));
+    }
+
+    [Fact]
+    public void AddScriptBundle_WithAPath_RegistersAtThatPath_AndAMapRouteNextToIt()
+    {
+        BundleCollection bundles = MakeBundles();
+
+        bundles.AddScriptBundle("~/bundles/jquery-path-test", "~/Scripts/jquery.js");
+
+        Bundle bundle = bundles.GetBundleFor("~/bundles/jquery-path-test");
+        Assert.IsType<ScriptBundle>(bundle);
+        Assert.IsType<NUglifyScriptTransform>(Assert.Single(bundle.Transforms));
+
+        using (RouteTable.Routes.GetReadLock())
+        {
+            Route route = Assert.Single(RouteTable.Routes.OfType<Route>(), r => r.Url == "bundles/jquery-path-test.map");
+            Assert.Equal("~/bundles/jquery-path-test", Assert.IsType<FixedSourceMapRouteHandler>(route.RouteHandler).BundleKey);
+        }
+    }
+
+    [Theory]
+    [InlineData("~/bundles/")]
+    [InlineData("~/bundles/a?b")]
+    public void AddScriptBundle_WithAnUnusablePath_Throws(string path) =>
+        Assert.Throws<ArgumentException>(() => MakeBundles().AddScriptBundle(path, "~/Scripts/a.js"));
 }

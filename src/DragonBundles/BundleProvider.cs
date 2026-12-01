@@ -8,6 +8,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     const int _maxRebuildAttempts = 20;
 
     readonly Dictionary<string, T> _bundles = [];
+
+    // Bundles registered under a path name (#79), keyed by their root-relative URL path ("/bundles/jquery").
+    readonly Dictionary<string, T> _bundlesByPath = new(StringComparer.OrdinalIgnoreCase);
     readonly bool _isDevelopment = env.IsEnvironment(Environments.Development);
     readonly IFileProvider _webRootFileProvider = env.WebRootFileProvider;
     protected readonly string WebRootPath = env.WebRootPath;
@@ -29,7 +32,13 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
 
     public void Add(string name, params string[] files)
     {
-        T bundle = Create(name, ResolveSourceUrls(files));
+        string key = Key(name);
+        if (BundleAddress.IsPath(name))
+        {
+            BundleAddress.Validate(name);
+        }
+
+        T bundle = Create(key, ResolveSourceUrls(files));
 
         if (!_isDevelopment)
         {
@@ -37,8 +46,19 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             WatchBundle(bundle);
         }
 
-        _bundles[name] = bundle;
+        _bundles[key] = bundle;
+        if (BundleAddress.IsPath(key))
+        {
+            _bundlesByPath[key] = bundle;
+        }
     }
+
+    // A path name is stored root-relative ("~/bundles/jquery" and "/bundles/jquery" are the same bundle);
+    // a plain name as-is.
+    static string Key(string name) => BundleAddress.IsPath(name) ? BundleAddress.ToRootRelative(name) : name;
+
+    /// <summary>The bundle's URL path, without <c>?v=</c>.</summary>
+    string BaseUrl(string key) => BundleAddress.IsPath(key) ? key : $"{bundleDirectory}{key}.min.{Extension}";
 
     // Builds the bundle and publishes the result in one reference assignment.
     void Publish(T bundle)
@@ -149,8 +169,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     /// <summary>The URL (with <c>?v=</c>) and integrity of the bundle's current build, read from one snapshot.</summary>
     public (string Url, string Integrity) GetTag(string name)
     {
-        string baseUrl = $"{bundleDirectory}{name}.min.{Extension}";
-        if (!_bundles.TryGetValue(name, out T? bundle))
+        string key = Key(name);
+        string baseUrl = BaseUrl(key);
+        if (!_bundles.TryGetValue(key, out T? bundle))
         {
             return (baseUrl, string.Empty);
         }
@@ -206,8 +227,10 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     List<string> ResolveSourceUrls(string[] patterns)
     {
         List<string> result = [];
-        foreach (string pattern in patterns)
+        foreach (string raw in patterns)
         {
+            // Accept BundleConfig-style app-relative paths ("~/Scripts/app.js") as well as "/js/app.js".
+            string pattern = raw.StartsWith("~/", StringComparison.Ordinal) ? raw[1..] : raw;
             if (!pattern.Contains('*') && !pattern.Contains('?'))
             {
                 result.Add(pattern);
@@ -228,7 +251,19 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     }
 
     public List<string> GetSourceUrls(string name) =>
-        _bundles.TryGetValue(name, out T? bundle) ? bundle.SourceFiles : [];
+        _bundles.TryGetValue(Key(name), out T? bundle) ? bundle.SourceFiles : [];
+
+    /// <summary>
+    /// The content type for a request this provider serves, or <see langword="null"/>. Needed because a bundle served
+    /// at a path (<c>/bundles/jquery</c>) has no file extension to infer it from.
+    /// </summary>
+    public string? ContentTypeFor(string subpath) => ParseRequest(subpath) switch
+    {
+        (string name, bool isMap) when _bundles.ContainsKey(name) => isMap ? "application/json" : ContentType,
+        _ => null,
+    };
+
+    protected abstract string ContentType { get; }
 
     public IFileInfo GetFileInfo(string subpath)
     {
@@ -253,6 +288,18 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     // suffix rather than splitting on '.', so names with dots (e.g. "jquery.ui") resolve correctly.
     (string Name, bool IsMap)? ParseRequest(string subpath)
     {
+        // A bundle served at a path: the path itself, or the path plus ".map" for its source map.
+        if (_bundlesByPath.TryGetValue(subpath, out T? atPath))
+        {
+            return (atPath.Name, false);
+        }
+
+        if (subpath.EndsWith(".map", StringComparison.OrdinalIgnoreCase)
+            && _bundlesByPath.TryGetValue(subpath[..^".map".Length], out T? mapOf))
+        {
+            return (mapOf.Name, true);
+        }
+
         if (!subpath.StartsWith(bundleDirectory, StringComparison.Ordinal))
         {
             return null;

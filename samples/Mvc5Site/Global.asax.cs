@@ -16,7 +16,11 @@ namespace Mvc5Site
 
             BundleTable.Bundles
                 .AddStyleBundle("site", "~/Content/css/base.css", "~/Content/css/layout.css")
-                .AddScriptBundle("app", "~/Scripts/utils.js", "~/Scripts/app.js");
+                .AddScriptBundle("app", "~/Scripts/utils.js", "~/Scripts/app.js")
+
+                // Bundles at the paths a legacy BundleConfig used: served at exactly these URLs (#79).
+                .AddStyleBundle("~/Content/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
+                .AddScriptBundle("~/bundles/legacy", "~/Scripts/utils.js", "~/Scripts/app.js");
         }
     }
 }

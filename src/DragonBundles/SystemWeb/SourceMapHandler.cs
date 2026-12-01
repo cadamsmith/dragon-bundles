@@ -41,3 +41,14 @@ sealed class SourceMapRouteHandler : IRouteHandler
         return new SourceMapHandler(bundleName);
     }
 }
+
+/// <summary>
+/// Route handler for one bundle served at a path (#79): its map is at <c>{path}.map</c>, so the route has no
+/// <c>{name}</c> token and the store key is fixed.
+/// </summary>
+sealed class FixedSourceMapRouteHandler(string bundleKey) : IRouteHandler
+{
+    public string BundleKey => bundleKey;
+
+    public IHttpHandler GetHttpHandler(RequestContext requestContext) => new SourceMapHandler(bundleKey);
+}

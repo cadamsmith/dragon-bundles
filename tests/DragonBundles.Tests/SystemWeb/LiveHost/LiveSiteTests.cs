@@ -67,4 +67,36 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Contains("/Scripts/utils.js", map.Text);
         Assert.Contains("/Scripts/app.js", map.Text);
     }
+
+    // #79: bundles named by a path are served at exactly that path on System.Web too.
+    static readonly Regex _pathLink = new("<link rel=\"stylesheet\" href=\"(?<url>/Content/styles\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\" crossorigin=\"anonymous\" data-bundle=\"~/Content/styles\" />");
+    static readonly Regex _pathScript = new("<script src=\"(?<url>/bundles/legacy\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\" crossorigin=\"anonymous\" data-bundle=\"~/bundles/legacy\"></script>");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PathBundle_IsServedAtItsPath_WithMatchingIntegrity(bool css)
+    {
+        Match tag = (css ? _pathLink : _pathScript).Match(Page().Text);
+        Assert.True(tag.Success, "path bundle tag not found");
+
+        HostResponse bundle = site.Host.Get(tag.Groups["url"].Value);
+
+        Assert.Equal(200, bundle.Status);
+        Assert.Equal(tag.Groups["sri"].Value, SriHash.Compute(bundle.Body));
+    }
+
+    [Fact]
+    public void PathScriptBundle_ServesItsSourceMapNextToIt()
+    {
+        Match tag = _pathScript.Match(Page().Text);
+        string js = site.Host.Get(tag.Groups["url"].Value).Text;
+        Assert.EndsWith("//# sourceMappingURL=legacy.map", js.TrimEnd());
+
+        HostResponse map = site.Host.Get("/bundles/legacy.map");
+
+        Assert.Equal(200, map.Status);
+        Assert.StartsWith("application/json", map.Headers["Content-Type"], StringComparison.Ordinal);
+        Assert.Contains("/Scripts/utils.js", map.Text);
+    }
 }

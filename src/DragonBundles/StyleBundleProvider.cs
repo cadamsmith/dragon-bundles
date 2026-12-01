@@ -5,6 +5,7 @@ sealed partial class StyleBundleProvider(IWebHostEnvironment env, BundlingOption
     [GeneratedRegex(@"url\(\s*(['""]?)([^'""\)\s]+)\1\s*\)")]
     private static partial Regex UrlPattern();
 
+    protected override string ContentType => "text/css";
     protected override string Extension => "css";
     protected override StyleBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.StaticFiles;
 
 namespace DragonBundles;
@@ -31,8 +32,9 @@ public static class BundlingExtensions
 
         configure(new BundleConfigurator(styles, scripts));
 
-        FileExtensionContentTypeProvider contentTypeProvider = new();
-        contentTypeProvider.Mappings[".map"] = "application/json";
+        FileExtensionContentTypeProvider extensions = new();
+        extensions.Mappings[".map"] = "application/json";
+        BundleContentTypeProvider contentTypeProvider = new(styles, scripts, extensions);
 
         app.UseStaticFiles(new StaticFileOptions
         {
@@ -46,7 +48,10 @@ public static class BundlingExtensions
                 // the wrong bytes for a year. See docs/decisions/0005-core-bundle-builds-are-published-atomically.md.
                 string path = ctx.Context.Request.Path.Value ?? string.Empty;
                 string? version = ctx.Context.Request.Query["v"];
-                if (!webEnv.IsDevelopment() && ctx.Context.Request.Path.StartsWithSegments("/bundles"))
+                // Bundles served at a path (#79) can live anywhere, so ask the providers rather than test a prefix;
+                // plain static files are left alone.
+                bool isBundle = styles.ContentTypeFor(path) is not null || scripts.ContentTypeFor(path) is not null;
+                if (!webEnv.IsDevelopment() && isBundle)
                 {
                     bool current = styles.IsCurrentVersion(path, version) || scripts.IsCurrentVersion(path, version);
                     ctx.Context.Response.Headers.CacheControl = current
@@ -57,5 +62,16 @@ public static class BundlingExtensions
         });
 
         return app;
+    }
+
+    // Bundles first (a bundle served at a path such as /bundles/jquery has no extension), then file extensions.
+    sealed class BundleContentTypeProvider(
+        StyleBundleProvider styles, ScriptBundleProvider scripts, IContentTypeProvider extensions) : IContentTypeProvider
+    {
+        public bool TryGetContentType(string subpath, [MaybeNullWhen(false)] out string contentType)
+        {
+            contentType = styles.ContentTypeFor(subpath) ?? scripts.ContentTypeFor(subpath);
+            return contentType is not null || extensions.TryGetContentType(subpath, out contentType);
+        }
     }
 }

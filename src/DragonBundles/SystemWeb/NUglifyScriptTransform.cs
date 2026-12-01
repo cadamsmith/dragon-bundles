@@ -1,5 +1,7 @@
 namespace DragonBundles;
 
+// bundleName is the name passed to AddScriptBundle: a plain name, or an app-relative path ("~/bundles/jquery", #79).
+// It keys the stored source map; BundleAddress.ScriptFileName derives the map's file name from it.
 sealed class NUglifyScriptTransform(string bundleName, CodeSettings? settings = null) : IBundleTransform
 {
     // Match the ASP.NET Core target's ASI-safe token so both runtimes concatenate identically.
@@ -20,7 +22,7 @@ sealed class NUglifyScriptTransform(string bundleName, CodeSettings? settings = 
         else
         {
             (string content, string? map) =
-                ScriptMapMinifier.Minify(bundleName, files, _settings, _concatenationToken);
+                ScriptMapMinifier.Minify(BundleAddress.ScriptFileName(bundleName), files, _settings, _concatenationToken);
 
             response.Content = content;
             if (map is not null)
