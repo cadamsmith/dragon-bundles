@@ -59,3 +59,7 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build --configuration Release --framework net48
+
+      - name: Precompile MVC 5 sample views (aspnet_compiler)
+        shell: pwsh
+        run: ./eng/precompile-mvc5-sample.ps1

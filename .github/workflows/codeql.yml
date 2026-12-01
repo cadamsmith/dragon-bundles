@@ -47,8 +47,17 @@ jobs:
       - name: Restore
         run: dotnet restore
 
+      # Build projects, not the solution: samples/Mvc5Site targets net48 only, so building the
+      # whole solution for net8.0/net10.0 fails.
       - name: Build
-        run: dotnet build --no-restore --configuration Release --framework ${{ matrix.tfm }} -p:ContinuousIntegrationBuild=true
+        shell: bash
+        run: |
+          for project in src/DragonBundles/DragonBundles.csproj tests/DragonBundles.Tests/DragonBundles.Tests.csproj; do
+            dotnet build "$project" --no-restore --configuration Release --framework ${{ matrix.tfm }} -p:ContinuousIntegrationBuild=true
+          done
+          if [ "${{ matrix.tfm }}" = "net48" ]; then
+            dotnet build samples/Mvc5Site/Mvc5Site.csproj --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
+          fi
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

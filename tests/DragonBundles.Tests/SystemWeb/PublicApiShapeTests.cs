@@ -1,0 +1,56 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Web;
+using System.Web.Mvc;
+using System.Web.Optimization;
+
+namespace DragonBundles.Tests.SystemWeb;
+
+// Pins the shape of the net48 public API that legacy apps call. Views are compiled at runtime by an older C#
+// compiler, which only understands classic `this` extension methods, so every public method must be one.
+// See docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md.
+public class PublicApiShapeTests
+{
+    // Compile-time proof: these lambdas only build if the helpers can be called on an instance, exactly as a
+    // view writes `@Html.StyleBundle("site")`. They are never invoked.
+    static readonly Func<HtmlHelper<object>, IHtmlString> _style = html => html.StyleBundle("site");
+    static readonly Func<HtmlHelper<object>, IHtmlString> _script = html => html.ScriptBundle("app");
+    static readonly Func<BundleCollection, BundleCollection> _register = bundles => bundles
+        .ConfigureBundling(_ => { })
+        .AddStyleBundle("site", "~/Content/site.css")
+        .AddScriptBundle("app", "~/Scripts/app.js");
+
+    [Fact]
+    public void HelpersAreCallableOnAnInstance()
+    {
+        Assert.NotNull(_style);
+        Assert.NotNull(_script);
+        Assert.NotNull(_register);
+    }
+
+    [Theory]
+    [InlineData(typeof(HtmlHelperExtensions), nameof(HtmlHelperExtensions.StyleBundle), typeof(HtmlHelper))]
+    [InlineData(typeof(HtmlHelperExtensions), nameof(HtmlHelperExtensions.ScriptBundle), typeof(HtmlHelper))]
+    [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.ConfigureBundling), typeof(BundleCollection))]
+    [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.AddStyleBundle), typeof(BundleCollection))]
+    [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.AddScriptBundle), typeof(BundleCollection))]
+    public void PublicMethodIsAClassicExtensionMethod(Type type, string name, Type receiver)
+    {
+        MethodInfo method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static)!;
+
+        Assert.NotNull(method);
+        Assert.True(method.IsDefined(typeof(ExtensionAttribute), inherit: false), $"{name} must be a `this` extension method.");
+        Assert.Equal(receiver, method.GetParameters()[0].ParameterType);
+    }
+
+    [Theory]
+    [InlineData(typeof(HtmlHelperExtensions))]
+    [InlineData(typeof(BundleCollectionExtensions))]
+    public void EveryPublicMethodIsAClassicExtensionMethod(Type type)
+    {
+        MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
+
+        Assert.NotEmpty(methods);
+        Assert.All(methods, m => Assert.True(m.IsDefined(typeof(ExtensionAttribute), inherit: false), $"{m.Name} is not a `this` extension method."));
+    }
+}

@@ -1,0 +1,11 @@
+# decisions
+
+One file per decision that isn't obvious from the code: `NNNN-short-title.md`, numbered in order, with four sections:
+**Context**, **Decision**, **Consequences**, **Date**.
+
+Write one when a choice was made for a reason a future contributor could miss, or when a platform fact (how
+System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link the ADR from the code it explains.
+
+| # | Decision |
+|---|---|
+| [0001](0001-net48-public-api-uses-classic-extension-methods.md) | The net48 public API uses classic `this` extension methods, not C# 14 `extension` blocks |

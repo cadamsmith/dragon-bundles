@@ -58,6 +58,10 @@ BundleConfigurator : IBundleConfigurator
 
 ### public api surface — net48
 
+Every public net48 method is a classic `this` extension method, never a member of a C# 14 `extension` block: views are
+compiled at runtime by an older C# compiler, and a static extension-block member can't be called on `Html` at all
+([ADR 0001](docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md)). `PublicApiShapeTests` enforces it.
+
 Three types are public:
 
 - `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global NUglify settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when bundles are registered). Registers bundles at `~/bundles/css/{name}` and `~/bundles/js/{name}` with NUglify transforms.
@@ -113,7 +117,17 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `SourceMapServingTests` — host-free coverage of the source-map handler (serve/404) and the route `AddScriptBundle` registers.
 - `HtmlHelperExtensionsTests` — host-free coverage of the SRI tag format (`BuildLinkTag` / `BuildScriptTag`). The render-time integrity computation needs a live host and is verified on Windows.
 
-net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner.
+- `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
+
+net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
+precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and
+the reasons for each are in [docs/testing.md](docs/testing.md).
+
+## decisions
+
+Non-obvious decisions and platform facts that shaped the code are recorded as ADRs in [docs/decisions/](docs/decisions/)
+(`NNNN-short-title.md`: Context / Decision / Consequences / Date). Write one when you make such a choice, and link it
+from the code it explains.
 
 ### target frameworks
 

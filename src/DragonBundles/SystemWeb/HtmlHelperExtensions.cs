@@ -1,18 +1,24 @@
 namespace DragonBundles;
 
 /// <summary>Extension methods for rendering DragonBundles in ASP.NET MVC Razor views.</summary>
+/// <remarks>
+/// Classic <c>this</c> extension methods on purpose, not a C# 14 <c>extension</c> block: MVC 5 compiles views at
+/// runtime with an older C# compiler, and a static member of an extension block cannot be called on an instance
+/// (<c>@Html.StyleBundle</c>) at all. See docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md.
+/// </remarks>
 public static class HtmlHelperExtensions
 {
-    extension(HtmlHelper helper)
-    {
-        /// <summary>Renders the CSS bundle registered under <paramref name="name"/>.</summary>
-        public static IHtmlString StyleBundle(string name) =>
-            Render($"~/bundles/css/{name}", name, css: true);
+    /// <summary>Renders the CSS bundle registered under <paramref name="name"/>.</summary>
+    /// <param name="helper">The view's <c>Html</c> helper.</param>
+    /// <param name="name">The bundle name passed to <c>AddStyleBundle</c>.</param>
+    public static IHtmlString StyleBundle(this HtmlHelper helper, string name) =>
+        Render($"~/bundles/css/{name}", name, css: true);
 
-        /// <summary>Renders the JavaScript bundle registered under <paramref name="name"/>.</summary>
-        public static IHtmlString ScriptBundle(string name) =>
-            Render($"~/bundles/js/{name}", name, css: false);
-    }
+    /// <summary>Renders the JavaScript bundle registered under <paramref name="name"/>.</summary>
+    /// <param name="helper">The view's <c>Html</c> helper.</param>
+    /// <param name="name">The bundle name passed to <c>AddScriptBundle</c>.</param>
+    public static IHtmlString ScriptBundle(this HtmlHelper helper, string name) =>
+        Render($"~/bundles/js/{name}", name, css: false);
 
     static IHtmlString Render(string virtualPath, string name, bool css)
     {
@@ -33,7 +39,6 @@ public static class HtmlHelperExtensions
 
     // Hashes the post-transform bundle content — the exact bytes the bundle handler serves, including
     // the JS sourceMappingURL comment — so the SRI hash matches what the browser downloads.
-    // GenerateBundleResponse uses the same server cache the handler does, so the two agree.
     static string ComputeIntegrity(Bundle bundle, string virtualPath)
     {
         BundleContext context = new(new HttpContextWrapper(HttpContext.Current), BundleTable.Bundles, virtualPath);

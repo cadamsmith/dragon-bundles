@@ -11,50 +11,53 @@ public static class BundleCollectionExtensions
     // ASP.NET Core). Configure before registering bundles.
     static readonly ConditionalWeakTable<BundleCollection, BundlingOptions> _optionsTable = new();
 
-    extension(BundleCollection bundles)
+    // Classic `this` extension methods, not a C# 14 `extension` block: the net48 public API is consumed by older
+    // compilers (see docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md).
+
+    /// <summary>Configures NUglify minification settings applied to all bundles registered on this collection.</summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="configure">Callback to configure <see cref="BundlingOptions"/>.</param>
+    public static BundleCollection ConfigureBundling(this BundleCollection bundles, Action<BundlingOptions> configure)
     {
-        /// <summary>Configures NUglify minification settings applied to all bundles registered on this collection.</summary>
-        /// <param name="configure">Callback to configure <see cref="BundlingOptions"/>.</param>
-        public BundleCollection ConfigureBundling(Action<BundlingOptions> configure)
+        configure(_optionsTable.GetOrCreateValue(bundles));
+        return bundles;
+    }
+
+    /// <summary>Registers a CSS bundle using NUglify minification.</summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="name">Bundle name. Served at <c>~/bundles/css/{name}</c>.</param>
+    /// <param name="files">Source file virtual paths (e.g. <c>~/Content/site.css</c>).</param>
+    public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name, params string[] files)
+    {
+        StyleBundle bundle = new($"~/bundles/css/{name}");
+        bundle.Transforms.Clear();
+        bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
+        foreach (string file in files)
         {
-            configure(_optionsTable.GetOrCreateValue(bundles));
-            return bundles;
+            bundle.Include(file, new CssRewriteUrlTransform());
         }
 
-        /// <summary>Registers a CSS bundle using NUglify minification.</summary>
-        /// <param name="name">Bundle name. Served at <c>~/bundles/css/{name}</c>.</param>
-        /// <param name="files">Source file virtual paths (e.g. <c>~/Content/site.css</c>).</param>
-        public BundleCollection AddStyleBundle(string name, params string[] files)
-        {
-            StyleBundle bundle = new($"~/bundles/css/{name}");
-            bundle.Transforms.Clear();
-            bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
-            foreach (string file in files)
-            {
-                bundle.Include(file, new CssRewriteUrlTransform());
-            }
+        bundles.Add(bundle);
+        return bundles;
+    }
 
-            bundles.Add(bundle);
-            return bundles;
+    /// <summary>Registers a JavaScript bundle using NUglify minification.</summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="name">Bundle name. Served at <c>~/bundles/js/{name}</c>.</param>
+    /// <param name="files">Source file virtual paths (e.g. <c>~/Scripts/app.js</c>).</param>
+    public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name, params string[] files)
+    {
+        ScriptBundle bundle = new($"~/bundles/js/{name}");
+        bundle.Transforms.Clear();
+        bundle.Transforms.Add(new NUglifyScriptTransform(name, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
+        foreach (string file in files)
+        {
+            bundle.Include(file);
         }
 
-        /// <summary>Registers a JavaScript bundle using NUglify minification.</summary>
-        /// <param name="name">Bundle name. Served at <c>~/bundles/js/{name}</c>.</param>
-        /// <param name="files">Source file virtual paths (e.g. <c>~/Scripts/app.js</c>).</param>
-        public BundleCollection AddScriptBundle(string name, params string[] files)
-        {
-            ScriptBundle bundle = new($"~/bundles/js/{name}");
-            bundle.Transforms.Clear();
-            bundle.Transforms.Add(new NUglifyScriptTransform(name, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
-            foreach (string file in files)
-            {
-                bundle.Include(file);
-            }
-
-            bundles.Add(bundle);
-            EnsureSourceMapRoute();
-            return bundles;
-        }
+        bundles.Add(bundle);
+        EnsureSourceMapRoute();
+        return bundles;
     }
 
     // 0 until the source-map route has been registered, 1 afterwards.
