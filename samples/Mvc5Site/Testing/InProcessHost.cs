@@ -126,10 +126,25 @@ namespace Mvc5Site.Testing
             readonly Dictionary<string, string> _headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             int _status = 200;
 
+            readonly string _page;
+
             public CapturingWorkerRequest(string page, string query)
-                : base(page, query, TextWriter.Null)
-            {
-            }
+                : base(page, query, TextWriter.Null) => _page = page;
+
+            // SimpleWorkerRequest treats everything after the first '/' of the page as PathInfo, so "Content/styles"
+            // would arrive as FilePath "/Content" + PathInfo "/styles". IIS sends an extensionless URL whole, with no
+            // PathInfo, and that matters: System.Web.Optimization ignores a request whose FilePath is a real directory
+            // (here, Content/). Report paths the way IIS does. See docs/testing.md.
+            string FullPath => HttpRuntime.AppDomainAppVirtualPath.TrimEnd('/') + "/" + _page;
+
+            public override string GetUriPath() => FullPath;
+
+            public override string GetFilePath() => FullPath;
+
+            public override string GetPathInfo() => string.Empty;
+
+            public override string GetFilePathTranslated() =>
+                Path.Combine(HttpRuntime.AppDomainAppPath, _page.Replace('/', Path.DirectorySeparatorChar));
 
             public ManualResetEventSlim Done { get; } = new ManualResetEventSlim();
 

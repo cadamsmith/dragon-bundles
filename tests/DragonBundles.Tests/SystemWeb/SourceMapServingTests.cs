@@ -42,18 +42,24 @@ public class SourceMapServingTests
     }
 
     [Fact]
-    public void AddScriptBundle_RegistersMapRouteAtIndexZero()
+    public void AddScriptBundle_RegistersMapRouteAheadOfOtherRoutes()
     {
         BundleCollection bundles = [];
 
         bundles.AddScriptBundle("app", "~/Scripts/app.js");
 
-        // Registered once, inserted at the front so a catch-all MVC route can't shadow it. Other test classes
+        // Registered once and inserted at the front, so a catch-all MVC route can't shadow it. Only other source-map
+        // routes (one per bundle served at a path, also inserted at the front) may come before it. Other test classes
         // call AddScriptBundle in parallel; the route must exist as soon as any call returns.
-        RouteBase first = RouteTable.Routes[0];
-        Route route = Assert.IsType<Route>(first);
-        Assert.Equal("bundles/js/{name}.min.js.map", route.Url);
-        Assert.IsType<SourceMapRouteHandler>(route.RouteHandler);
+        using (RouteTable.Routes.GetReadLock())
+        {
+            List<RouteBase> routes = [.. RouteTable.Routes];
+            Route route = Assert.Single(routes.OfType<Route>(), r => r.Url == "bundles/js/{name}.min.js.map");
+            Assert.IsType<SourceMapRouteHandler>(route.RouteHandler);
+            Assert.All(
+                routes.Take(routes.IndexOf(route)),
+                r => Assert.IsType<FixedSourceMapRouteHandler>(Assert.IsType<Route>(r).RouteHandler));
+        }
     }
 
     [Fact]
