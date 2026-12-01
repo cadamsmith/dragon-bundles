@@ -1,6 +1,6 @@
 # changelog
 
-## 0.5.0
+## 0.5.0 (2026-12-01)
 
 ### added
 - **Bundles keep their URLs across the migration.** A bundle name that starts with `~/` or `/` is the bundle's URL
@@ -34,6 +34,8 @@
   the map. Both resolve to the same files. (#92)
 - classic ASP.NET dependency floors lowered: `Microsoft.AspNet.Mvc` 5.0.0 (was 5.3.0), `Newtonsoft.Json` 13.0.1 (was
   13.0.4). (#83, ADR 0003)
+- NUglify 1.24.1 (was 1.22.0), now the minimum on every target. Its parser fixes are covered by the browser checks.
+  (#98)
 
 ## 0.4.1
 
