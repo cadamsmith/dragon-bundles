@@ -1,0 +1,5 @@
+/* relative url() is rebased by CssRewriteUrlTransform */
+h1 {
+    background: url(../img/dragon.svg) no-repeat;
+    padding-left: 2rem;
+}

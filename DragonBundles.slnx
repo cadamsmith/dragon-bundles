@@ -6,6 +6,9 @@
     <File Path="README.md" />
     <File Path="SECURITY.md" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Mvc5Site/Mvc5Site.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/DragonBundles/DragonBundles.csproj" />
   </Folder>
