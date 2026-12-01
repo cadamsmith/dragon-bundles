@@ -43,6 +43,7 @@ public static class BundleCollectionExtensions
     public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name, params string[] files)
     {
         StyleBundle bundle = new(Register(name, css: true));
+        ApplyOrdering(bundle, _optionsTable.GetOrCreateValue(bundles));
         bundle.Transforms.Clear();
         bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
         foreach (string file in files)
@@ -65,6 +66,7 @@ public static class BundleCollectionExtensions
     {
         string virtualPath = Register(name, css: false);
         ScriptBundle bundle = new(virtualPath);
+        ApplyOrdering(bundle, _optionsTable.GetOrCreateValue(bundles));
         bundle.Transforms.Clear();
         string mapKey = BundleAddress.IsPath(name) ? virtualPath : name;
         bundle.Transforms.Add(new NUglifyScriptTransform(mapKey, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
@@ -84,6 +86,16 @@ public static class BundleCollectionExtensions
         }
 
         return bundles;
+    }
+
+    // PreserveFileOrder (#93): replace the default orderer, which applies BundleCollection.FileSetOrderList, with
+    // one that keeps the listed order. See docs/decisions/0008-preserve-file-order.md.
+    static void ApplyOrdering(Bundle bundle, BundlingOptions options)
+    {
+        if (options.PreserveFileOrder)
+        {
+            bundle.Orderer = ListedOrderOrderer.Instance;
+        }
     }
 
     static string Register(string name, bool css)

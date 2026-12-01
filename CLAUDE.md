@@ -70,6 +70,7 @@ Three types are public:
 
 Internal types:
 
+- `ListedOrderOrderer : IBundleOrderer` — pass-through orderer used when `BundlingOptions.PreserveFileOrder` is on, bypassing `BundleCollection.FileSetOrderList` so net48 bundles in the listed order like ASP.NET Core ([ADR 0008](docs/decisions/0008-preserve-file-order.md)). Off by default. Note that System.Web also substitutes `x.min.js` for a listed `x.js` in release mode; that is documented, not changed.
 - `NUglifyStyleTransform : IBundleTransform` — replaces WebGrease's `CssMinify`
 - `NUglifyScriptTransform : IBundleTransform` — replaces WebGrease's `JsMinify`; also generates the JS source map (see below)
 - `SourceMapStore` — static in-memory map of bundle name → generated source-map JSON

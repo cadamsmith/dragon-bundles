@@ -21,7 +21,16 @@ namespace Mvc5Site
                 // Bundles at the paths a legacy BundleConfig used: served at exactly these URLs (#79).
                 .AddStyleBundle("~/Content/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
                 .AddStyleBundle("~/bundles/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
-                .AddScriptBundle("~/bundles/legacy", "~/Scripts/utils.js", "~/Scripts/app.js");
+                .AddScriptBundle("~/bundles/legacy", "~/Scripts/utils.js", "~/Scripts/app.js")
+
+                // File order (#93): System.Web moves jquery* first by default; PreserveFileOrder keeps the listed
+                // order, as ASP.NET Core does. jquery-1.0.0.js is a stand-in, listed last in both.
+                .AddScriptBundle("~/bundles/reordered", "~/Scripts/app.js", "~/Scripts/jquery-1.0.0.js")
+                .ConfigureBundling(o => o.PreserveFileOrder = true)
+                .AddScriptBundle("~/bundles/ordered", "~/Scripts/app.js", "~/Scripts/jquery-1.0.0.js")
+
+                // lib.js has a lib.min.js next to it: documents which one System.Web serves in release mode.
+                .AddScriptBundle("~/bundles/lib", "~/Scripts/lib.js");
         }
     }
 }
