@@ -1,5 +1,15 @@
 # changelog
 
+## 0.5.1 (2026-12-01)
+
+Docs and package metadata only; the library is unchanged from 0.5.0.
+
+### changed
+- The package description and tags on nuget.org cover both uses: moving an MVC 5 app to ASP.NET Core without changing
+  a bundle URL, and replacing WebGrease on .NET Framework. (#108)
+- The README shown on nuget.org leads with those two uses, has NuGet, CI and license badges, and uses absolute links so
+  they work there. Stale statements in it are corrected. (#108, #109)
+
 ## 0.5.0 (2026-12-01)
 
 ### added
