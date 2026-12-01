@@ -19,6 +19,10 @@ updates:
       - dependency-name: 'Microsoft.AspNet.Mvc'
       - dependency-name: 'Microsoft.AspNet.Web.Optimization'
       - dependency-name: 'Newtonsoft.Json'
+      # SourceLink majors follow the .NET SDK (11.x needs the .NET 11 SDK and warns for net8.0 via System.IO.Hashing).
+      # Take the next major together with the global.json SDK bump.
+      - dependency-name: 'Microsoft.SourceLink.GitHub'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
