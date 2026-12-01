@@ -20,4 +20,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "aspnet_compiler failed with exit code $LASTEXITCODE"
 }
 
-Write-Host "Precompiled samples/Mvc5Site into $Output"
+# aspnet_compiler succeeds silently if it never picked up the Razor build provider; make sure the view was
+# actually compiled (each compiled page leaves a <page>.<hash>.compiled marker in bin).
+$compiled = Get-ChildItem (Join-Path $Output 'bin') -Filter 'index.cshtml.*.compiled'
+if (-not $compiled) {
+    throw "Views/Home/Index.cshtml was not compiled: no index.cshtml.*.compiled in $Output\bin"
+}
+
+Write-Host "Precompiled samples/Mvc5Site into $Output ($($compiled.Count) view marker(s) found)"
