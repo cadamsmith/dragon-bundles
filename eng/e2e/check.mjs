@@ -4,6 +4,7 @@
 //   (or set E2E_TARGETS to the same JSON, which avoids shell quoting on Windows)
 //
 // For each target, in headless Chromium:
+//   - the page is sent with X-Frame-Options: SAMEORIGIN;
 //   - the page loads with no console errors and no failed or >= 400 responses (a rejected SRI hash is a console error
 //     and a blocked resource);
 //   - every bundle script ran (window.dragonReady) and the bundled CSS applied, including the image a rewritten url()
@@ -42,6 +43,10 @@ try {
       await page.close();
       continue;
     }
+
+    // Clickjacking protection on the page (both samples send it).
+    const frameOptions = response.headers()['x-frame-options'];
+    if (frameOptions !== 'SAMEORIGIN') fail(target, `X-Frame-Options is ${JSON.stringify(frameOptions)}, expected SAMEORIGIN`);
 
     // Scripts ran (app.js sets this on DOMContentLoaded).
     const ready = await page.evaluate(() => window.dragonReady);

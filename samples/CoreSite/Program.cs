@@ -6,6 +6,13 @@ builder.Services.AddBundling();
 
 WebApplication app = builder.Build();
 
+// Clickjacking protection, as samples/Mvc5Site's Web.config sends it.
+app.Use((context, next) =>
+{
+    context.Response.Headers.XFrameOptions = "SAMEORIGIN";
+    return next();
+});
+
 // Optional, to run the site under a virtual directory: --PathBase=/coreapp
 string? pathBase = app.Configuration["PathBase"];
 if (!string.IsNullOrEmpty(pathBase))
