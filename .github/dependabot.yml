@@ -33,3 +33,8 @@ updates:
     commit-message:
       prefix: 'chore'
       include: 'scope'
+    # Workflows reference github/codeql-action by its major tag (@v4), which already tracks every v4 release;
+    # only propose new majors, not minor/patch pins.
+    ignore:
+      - dependency-name: 'github/codeql-action'
+        update-types: ['version-update:semver-minor', 'version-update:semver-patch']
