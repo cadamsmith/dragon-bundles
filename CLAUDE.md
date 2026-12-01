@@ -105,7 +105,7 @@ System.Web.Optimization's `DefaultTagFormat` strings verbatim, and on net48 the 
 Both TFMs emit `integrity="sha384-<base64>" crossorigin="anonymous"` on production bundle tags. The `sha384-` computation lives in the TFM-neutral `SriHash.Compute(...)` (compiled into net48 via explicit `Compile Include`; uses `SHA384.HashData` on net8/net10 and `SHA384.Create().ComputeHash` on net48 behind `#if NET5_0_OR_GREATER` since the static API is .NET 5+).
 
 - net10.0: `BundleProvider.UpdateHashes()` hashes `bundle.MinifiedContent` at startup into `bundle.Integrity`; tag helpers stamp it.
-- net48: `HtmlHelperExtensions` hashes the served bytes at render time — `bundle.GenerateBundleResponse(context).Content`, which runs the full transform pipeline (so the hash covers the JS `sourceMappingURL` comment). Whether that call reuses the bundle handler's server cache is unverified (#81). Renders the tag through `BundleTags`. Falls back to `Styles.Render` / `Scripts.Render` when `BundleTable.EnableOptimizations` is false, the bundle is unregistered, or both optional attributes are off.
+- net48: `HtmlHelperExtensions` hashes the served bytes at render time — `bundle.GenerateBundleResponse(context).Content`, which runs the full transform pipeline (so the hash covers the JS `sourceMappingURL` comment). It reads the response System.Web.Optimization has cached (`CacheLookup`), and builds and caches one (`UpdateCache`) only on a miss; the hash is memoised per response ([ADR 0004](docs/decisions/0004-net48-sri-from-the-cached-bundle-response.md)). Renders the tag through `BundleTags`. Falls back to `Styles.Render` / `Scripts.Render` when `BundleTable.EnableOptimizations` is false, the bundle is unregistered, or both optional attributes are off.
 
 ### tests
 
@@ -126,6 +126,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `SourceMapServingTests` — host-free coverage of the source-map handler (serve/404) and the route `AddScriptBundle` registers.
 - `HtmlHelperExtensionsTests` — the default tag shapes on net48, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`. The render-time integrity computation needs a live host.
 
+- `LiveHost/LiveSiteTests` / `LiveHost/RenderCostTests` — run `samples/Mvc5Site` in-process on the real System.Web pipeline (`LiveSiteFixture`, `InProcessHost`): rendered tags, SRI against served bytes, CSS rebasing, source maps, and one build per bundle across renders.
 - `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
 
 net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
