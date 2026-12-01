@@ -10,6 +10,7 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 | End-to-end HTTP, ASP.NET Core | `BundlingIntegrationTests` (`TestServer`) | net8.0, net10.0 | URLs, content types, served bytes |
 | Unit tests, classic ASP.NET | `tests/DragonBundles.Tests/SystemWeb/` | net48 (Windows) | transforms, registration, source-map handler, tag format |
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |
+| Live System.Web host, classic ASP.NET | `SystemWeb/LiveHost/` + `samples/Mvc5Site/Testing/InProcessHost.cs` | net48 (Windows) | rendering, SRI against served bytes, CSS url rebasing, source-map serving, bundle build counts |
 | View precompilation, classic ASP.NET | `samples/Mvc5Site` + `eng/precompile-mvc5-sample.ps1` | Windows CI, at MVC 5.3.0 and at the 5.0.0 floor | views that don't compile against the public API with an old C# compiler, or against the oldest supported MVC |
 
 ## samples/Mvc5Site
@@ -37,6 +38,32 @@ dotnet build
 `aspnet_compiler` is what `MvcBuildViews` runs. It runs `PreApplicationStartMethod`s (which is how MVC registers the
 Razor build provider) but not `Application_Start`, so it checks compilation only, not rendering.
 
+## live System.Web host
+
+`LiveSiteFixture` starts `samples/Mvc5Site` once per test run with
+`ApplicationHost.CreateApplicationHost(typeof(InProcessHost), "/", sitePath)`. That gives a real ASP.NET application in
+its own AppDomain inside the test process, with no IIS. `InProcessHost.Get(url)` pushes a request through
+`HttpRuntime.ProcessRequest` with a capturing `SimpleWorkerRequest` and returns status, headers and the exact response
+bytes.
+
+So these tests exercise what unit tests can't:
+
+- `Application_Start` registers the bundles.
+- The view is compiled at runtime by ASP.NET.
+- `BundleTable.EnableOptimizations` is on, because `Web.config` has `debug="false"`.
+- System.Web.Optimization's own handler serves the bundle.
+
+Notes:
+
+- `InProcessHost` lives in the **site's** assembly, because ASP.NET loads the host type from the site's `bin`.
+  `HostResponse` is `[Serializable]` so it crosses the AppDomain boundary.
+- The pipeline is the classic one (`SimpleWorkerRequest`), not IIS integrated mode. Modules registered only under
+  `system.webServer` don't run.
+- `InProcessHost.StartCountingBuilds` appends a counting transform to a bundle and evicts its cached response. Tests use
+  it to count how often a bundle's transforms run (#81, [ADR 0004](decisions/0004-net48-sri-from-the-cached-bundle-response.md)).
+- All live tests share one host through the `LiveSiteGroup` collection. They must not depend on each other's order.
+
 ## what is not covered yet
 
-- Rendering on a live System.Web pipeline (SRI hashes, `?v=`, source-map serving) runs only on a real host; #55 tracks it.
+- IIS integrated-mode specifics, and a real browser checking the SRI and source maps. #55 tracks the rest of the
+  end-to-end checklist.
