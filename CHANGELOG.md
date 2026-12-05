@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.6.0 (2026-12-05)
 
 ### added
 - **`{version}` tokens on ASP.NET Core.** A `BundleConfig` line such as `"~/Scripts/jquery-{version}.js"` can be
