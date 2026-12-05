@@ -141,6 +141,86 @@ public class ScriptBundleProviderTests : IDisposable
         Assert.Contains("x=1", content);
     }
 
+    // #106: BundleConfig's {version} token, resolved as System.Web resolves it (ADR 0009).
+    [Fact]
+    public void Add_WithVersionToken_MatchesVersionedFiles()
+    {
+        WriteJsFile("/Scripts/jquery-3.7.1.js", "var a = 1;");
+        ScriptBundleProvider provider = MakeProvider(Environments.Development);
+
+        provider.Add("~/bundles/jquery", "~/Scripts/jquery-{version}.js");
+
+        Assert.Equal(["/Scripts/jquery-3.7.1.js"], provider.GetSourceUrls("~/bundles/jquery"));
+    }
+
+    [Fact]
+    public void Add_WithVersionToken_IncludesEveryMatchingVersion_InFileNameOrder()
+    {
+        WriteJsFile("/Scripts/jquery-1.9.0.js", "var a = 1;");
+        WriteJsFile("/Scripts/jquery-1.10.0.js", "var b = 1;");
+        WriteJsFile("/Scripts/jquery-2.0.0-beta1.js", "var c = 1;");
+        ScriptBundleProvider provider = MakeProvider(Environments.Development);
+
+        provider.Add("app", "/Scripts/jquery-{version}.js");
+
+        Assert.Equal(
+            ["/Scripts/jquery-1.10.0.js", "/Scripts/jquery-1.9.0.js", "/Scripts/jquery-2.0.0-beta1.js"],
+            provider.GetSourceUrls("app"));
+    }
+
+    [Theory]
+    [InlineData("jquery-3.7.1.min.js")]
+    [InlineData("jquery-3.7.1.slim.js")]
+    [InlineData("jquery-3.7.1.intellisense.js")]
+    [InlineData("jquery-3.7.1-vsdoc.js")]
+    [InlineData("jquery-ui-1.13.2.js")]
+    [InlineData("jquery-migrate-3.4.1.js")]
+    [InlineData("jquery-3.js")]
+    [InlineData("jquery-3.7.1.js.map")]
+    public void Add_WithVersionToken_SkipsFilesThatAreNotThatVersionedFile(string other)
+    {
+        WriteJsFile("/Scripts/jquery-3.7.1.js", "var a = 1;");
+        WriteJsFile("/Scripts/" + other, "var x = 1;");
+        ScriptBundleProvider provider = MakeProvider(Environments.Development);
+
+        provider.Add("app", "/Scripts/jquery-{version}.js");
+
+        Assert.Equal(["/Scripts/jquery-3.7.1.js"], provider.GetSourceUrls("app"));
+    }
+
+    [Fact]
+    public void Add_WithVersionToken_ThrowsWhenNothingMatches()
+    {
+        WriteJsFile("/Scripts/jquery-ui-1.13.2.js", "var a = 1;");
+        ScriptBundleProvider provider = MakeProvider(Environments.Production);
+
+        Assert.Throws<FileNotFoundException>(() => provider.Add("app", "/Scripts/jquery-{version}.js"));
+        Assert.Throws<FileNotFoundException>(() => provider.Add("app", "/Missing/jquery-{version}.js"));
+    }
+
+    [Theory]
+    [InlineData("/Scripts/{version}/jquery.js")]
+    [InlineData("/Scripts/jquery-{version}-{version}.js")]
+    [InlineData("/Scripts/jquery-{version}*.js")]
+    public void Add_WithVersionToken_RejectsUnsupportedPatterns(string pattern)
+    {
+        ScriptBundleProvider provider = MakeProvider(Environments.Development);
+
+        Assert.Throws<ArgumentException>(() => provider.Add("app", pattern));
+    }
+
+    [Fact]
+    public void Add_InProduction_WithVersionToken_BundlesTheMatchedFile()
+    {
+        WriteJsFile("/Scripts/jquery-3.7.1.js", "function   jq()   {   return   'jq';   }");
+        ScriptBundleProvider provider = MakeProvider(Environments.Production);
+
+        provider.Add("~/bundles/jquery", "~/Scripts/jquery-{version}.js");
+
+        string content = ReadFileInfo(provider.GetFileInfo("/bundles/jquery"));
+        Assert.Contains("\"jq\"", content);
+    }
+
     [Fact]
     public void Add_WithGlobPattern_ExcludesPreMinifiedFiles()
     {

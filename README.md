@@ -78,7 +78,9 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
   working.
 - To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](https://github.com/cadamsmith/dragon-bundles#tag-attributes)).
 
-Not supported: `{version}` tokens and `IncludeDirectory`; list the files explicitly instead.
+`{version}` tokens work on both targets and match the same files: `"~/Scripts/jquery-{version}.js"` serves every
+`jquery-x.y.z.js` in `Scripts/` (not `.min`, `-vsdoc` or `.intellisense` files). `IncludeDirectory` is not supported;
+list the files or use a `*` pattern instead.
 
 Two System.Web behaviours can make the same registration serve different bytes on the two targets:
 

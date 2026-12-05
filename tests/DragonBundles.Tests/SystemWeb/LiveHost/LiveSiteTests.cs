@@ -144,4 +144,39 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Contains("\"min\"", bundle.Text);
         Assert.DoesNotContain("\"full\"", bundle.Text);
     }
+
+    // #106: what System.Web serves for a BundleConfig {version} token, through DragonBundles' own Include calls.
+    // ASP.NET Core's VersionPattern must match it (ADR 0009); the browser checks compare the two sites.
+    [Fact]
+    public void VersionToken_ServesEveryMatchingVersion_InFileNameOrder()
+    {
+        HostResponse bundle = site.Host.Get("/bundles/dragon");
+
+        Assert.Equal(200, bundle.Status);
+        int v1_10 = bundle.Text.IndexOf("\"1.10.0\"", StringComparison.Ordinal);
+        int v1_9 = bundle.Text.IndexOf("\"1.9.0\"", StringComparison.Ordinal);
+        int v2 = bundle.Text.IndexOf("\"2.0.0-beta1\"", StringComparison.Ordinal);
+        Assert.True(v1_10 >= 0 && v1_9 > v1_10 && v2 > v1_9, $"unexpected files or order: {bundle.Text}");
+    }
+
+    [Theory]
+    [InlineData("vsdoc")]
+    [InlineData("intellisense")]
+    [InlineData("dragon-ui")]
+    public void VersionToken_SkipsFilesThatAreNotThatVersionedFile(string marker)
+    {
+        HostResponse bundle = site.Host.Get("/bundles/dragon");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.DoesNotContain("\"" + marker + "\"", bundle.Text);
+    }
+
+    [Fact]
+    public void VersionToken_WorksInAStyleBundle()
+    {
+        HostResponse bundle = site.Host.Get("/Content/theme");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.Contains(".dragon-theme", bundle.Text);
+    }
 }

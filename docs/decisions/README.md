@@ -16,3 +16,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0006](0006-bundle-names-that-are-paths.md) | A bundle name starting with `~/` or `/` is the bundle's URL, on both targets |
 | [0007](0007-pathbase-and-bundle-relative-css-urls.md) | Tags honour `PathBase`; CSS `url()`s are rebased relative to the bundle's URL |
 | [0008](0008-preserve-file-order.md) | Opt-in `PreserveFileOrder` makes net48 bundle in the listed order; `.min` substitution documented |
+| [0009](0009-version-tokens-match-system-web.md) | `{version}` tokens resolve on ASP.NET Core as System.Web resolves them |

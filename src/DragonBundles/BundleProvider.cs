@@ -38,7 +38,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             BundleAddress.Validate(name);
         }
 
-        T bundle = Create(key, ResolveSourceUrls(files));
+        T bundle = Create(key, ResolveSourceUrls(key, files));
 
         if (!_isDevelopment)
         {
@@ -225,13 +225,19 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     protected string ReadSourceFiles(Bundle bundle) =>
         string.Join(ConcatenationToken, bundle.SourceFiles.Select(f => ReadSourceFile(bundle.Name, f)));
 
-    List<string> ResolveSourceUrls(string[] patterns)
+    List<string> ResolveSourceUrls(string bundleName, string[] patterns)
     {
         List<string> result = [];
         foreach (string raw in patterns)
         {
             // Accept BundleConfig-style app-relative paths ("~/Scripts/app.js") as well as "/js/app.js".
             string pattern = raw.StartsWith("~/", StringComparison.Ordinal) ? raw[1..] : raw;
+            if (VersionPattern.IsVersionPattern(pattern))
+            {
+                result.AddRange(VersionPattern.Resolve(bundleName, WebRootPath, pattern));
+                continue;
+            }
+
             if (!pattern.Contains('*') && !pattern.Contains('?'))
             {
                 result.Add(pattern);
