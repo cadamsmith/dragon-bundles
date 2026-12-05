@@ -30,7 +30,12 @@ namespace Mvc5Site
                 .AddScriptBundle("~/bundles/ordered", "~/Scripts/app.js", "~/Scripts/jquery-1.0.0.js")
 
                 // lib.js has a lib.min.js next to it: documents which one System.Web serves in release mode.
-                .AddScriptBundle("~/bundles/lib", "~/Scripts/lib.js");
+                .AddScriptBundle("~/bundles/lib", "~/Scripts/lib.js")
+
+                // A BundleConfig {version} token (#106): every dragon-x.y.z.js, but not the vsdoc, intellisense or
+                // dragon-ui files next to them. ASP.NET Core must serve the same files in the same order.
+                .AddScriptBundle("~/bundles/dragon", "~/Scripts/dragon-{version}.js")
+                .AddStyleBundle("~/Content/theme", "~/Content/css/theme-{version}.css");
         }
     }
 }

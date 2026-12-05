@@ -1,5 +1,13 @@
 # changelog
 
+## 0.6.0 (2026-12-05)
+
+### added
+- **`{version}` tokens on ASP.NET Core.** A `BundleConfig` line such as `"~/Scripts/jquery-{version}.js"` can be
+  copied over unchanged: ASP.NET Core matches the same files as System.Web, in the same order (every matching version;
+  not `.min`, `-vsdoc` or `.intellisense` files). A pattern that matches nothing throws at startup. Classic ASP.NET
+  already resolved the token. (#106, ADR 0009)
+
 ## 0.5.2 (2026-12-01)
 
 ### fixed

@@ -11,7 +11,9 @@
 //     points at;
 //   - every script bundle's source map resolves the way devtools resolves it: sourceMappingURL relative to the
 //     script, each "sources" entry relative to the map, all 200.
-// Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base).
+//   - ~/bundles/dragon (a {version} token) ran its matched files and none of the near-misses next to them.
+// Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base),
+// and ~/bundles/dragon ran the same files in the same order.
 import { chromium } from 'playwright';
 
 const targets = JSON.parse(process.argv[2] ?? process.env.E2E_TARGETS ?? '[]');
@@ -23,6 +25,7 @@ if (targets.length === 0) {
 const failures = [];
 const fail = (target, message) => failures.push(`[${target.name}] ${message}`);
 const bundlePaths = {};
+const dragonVersions = {};
 
 const browser = await chromium.launch();
 try {
@@ -51,6 +54,12 @@ try {
     // Scripts ran (app.js sets this on DOMContentLoaded).
     const ready = await page.evaluate(() => window.dragonReady);
     if (ready !== 'hello, dragon') fail(target, `bundled scripts did not run (window.dragonReady = ${JSON.stringify(ready)})`);
+
+    // {version} (#106): ~/bundles/dragon ran each dragon-x.y.z.js it matched, and none of the files next to them.
+    const versions = await page.evaluate(() => ({ loaded: window.dragonVersions, wrong: window.dragonWrongFile }));
+    if (!Array.isArray(versions.loaded) || versions.loaded.length === 0) fail(target, 'no dragon-{version}.js file ran');
+    if (versions.wrong !== undefined) fail(target, `a file dragon-{version}.js must not match ran: ${versions.wrong}`);
+    dragonVersions[target.name] = JSON.stringify(versions.loaded);
 
     // CSS applied: base.css sets body margin 0; layout.css gives h1 a background image via a rebased url().
     const style = await page.evaluate(() => ({
@@ -109,6 +118,10 @@ for (const name of names.slice(1)) {
     if (!bundle.startsWith('~/')) continue;
     const other = bundlePaths[name][bundle];
     if (other !== path) failures.push(`${bundle}: served at ${path} by ${names[0]} but ${other} by ${name}`);
+  }
+  // Same files, same order, for the same {version} registration.
+  if (dragonVersions[name] !== dragonVersions[names[0]]) {
+    failures.push(`~/bundles/dragon: ran ${dragonVersions[names[0]]} on ${names[0]} but ${dragonVersions[name]} on ${name}`);
   }
 }
 

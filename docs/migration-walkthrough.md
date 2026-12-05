@@ -29,7 +29,7 @@ them**. Request the bundle URL with optimizations on, or open it in devtools. Tw
 differ from what `BundleConfig` says:
 
 - `{version}` and other wildcards expand to whatever files match. Two versions of a library in `Scripts/` means both
-  are served.
+  are served, on both targets.
 - With optimizations on, files are **reordered** (`jquery*`, `modernizr*`, `reset.css`, `normalize.css`... first), and
   a listed `x.js` with an `x.min.js` next to it is served **from `x.min.js`**. Both are verified in this repo's live
   tests (`LiveSiteTests`).
@@ -58,14 +58,16 @@ public static void RegisterBundles(BundleCollection bundles)
     });
 
     // Same paths as before, files listed exactly as step 1 found them served.
-    bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-3.7.1.min.js");
+    bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-{version}.min.js");
     bundles.AddStyleBundle("~/Content/css", "~/Content/bootstrap.css", "~/Content/site.css");
 }
 ```
 
 - A name starting with `~/` is the bundle's URL ([ADR 0006](decisions/0006-bundle-names-that-are-paths.md)).
-- `{version}` tokens aren't supported: list the file. If System.Web was serving a `.min.js` in place of the listed
-  file, list the `.min.js`.
+- `{version}` tokens work as in `BundleConfig`, and match the same files on ASP.NET Core
+  ([ADR 0009](decisions/0009-version-tokens-match-system-web.md)). If System.Web was serving a `.min.js` in place of
+  the matched file, as it does for `jquery-{version}.js` in release mode, write the `.min` into the pattern
+  (`jquery-{version}.min.js`) so both targets serve the same bytes.
 - `ConfigureBundling` applies to bundles registered after it, so call it first.
 
 ## 4. Render with the DragonBundles helpers, and verify
