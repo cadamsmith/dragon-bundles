@@ -14,9 +14,10 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Pushes and the GitHub release use the app token, so GITHUB_TOKEN only reads. id-token: NuGet OIDC login.
     permissions:
       id-token: write
-      contents: write
+      contents: read
 
     steps:
       - name: Generate App token
