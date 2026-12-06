@@ -162,6 +162,9 @@ The net48 package references are **floors** consumers inherit (MVC 5.0.0, Web.Op
 13.0.1, the last only to lift WebGrease's vulnerable transitive 5.0.4). Don't raise them, and don't accept Dependabot
 bumps for them; Dependabot is configured to ignore them ([ADR 0003](docs/decisions/0003-net48-dependency-floors.md)).
 
+Every project has a committed `packages.lock.json` and CI restores with `--locked-mode`: commit lock file changes with
+any `PackageReference` change ([ADR 0010](docs/decisions/0010-locked-nuget-restore.md)).
+
 ## decisions
 
 Non-obvious decisions and platform facts that shaped the code are recorded as ADRs in [docs/decisions/](docs/decisions/)

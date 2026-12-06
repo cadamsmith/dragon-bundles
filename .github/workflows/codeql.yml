@@ -48,7 +48,7 @@ jobs:
           build-mode: manual
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore --locked-mode
 
       # Build projects, not the solution: samples/Mvc5Site targets net48 only, so building the
       # whole solution for net8.0/net10.0 fails.

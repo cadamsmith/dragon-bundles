@@ -5,5 +5,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1903</WarningsNotAsErrors>
+    <!-- CI restores with locked mode against the committed lock files. See docs/decisions/0010-locked-nuget-restore.md. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>
