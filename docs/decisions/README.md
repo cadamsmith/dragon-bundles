@@ -17,3 +17,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0007](0007-pathbase-and-bundle-relative-css-urls.md) | Tags honour `PathBase`; CSS `url()`s are rebased relative to the bundle's URL |
 | [0008](0008-preserve-file-order.md) | Opt-in `PreserveFileOrder` makes net48 bundle in the listed order; `.min` substitution documented |
 | [0009](0009-version-tokens-match-system-web.md) | `{version}` tokens resolve on ASP.NET Core as System.Web resolves them |
+| [0010](0010-locked-nuget-restore.md) | CI restores NuGet packages in locked mode from committed `packages.lock.json` files |

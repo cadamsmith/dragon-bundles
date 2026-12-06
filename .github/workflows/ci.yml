@@ -24,7 +24,7 @@ jobs:
             10.0.x
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore --locked-mode
 
       - name: Format check
         run: dotnet format --verify-no-changes --no-restore
@@ -55,7 +55,7 @@ jobs:
             10.0.x
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore --locked-mode
 
       - name: Build
         run: dotnet build --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
@@ -68,7 +68,9 @@ jobs:
         run: ./eng/precompile-mvc5-sample.ps1
 
       # The library's MVC floor (docs/decisions/0003-net48-dependency-floors.md): an app on the oldest
-      # supported MVC must still build and compile its views.
+      # supported MVC must still build and compile its views. This restore can't be locked (the lock file holds
+      # MVC 5.3.0); with no floating versions it still resolves the lowest allowed ones. See
+      # docs/decisions/0010-locked-nuget-restore.md.
       - name: Precompile MVC 5 sample views (aspnet_compiler, MVC 5.0.0 floor)
         shell: pwsh
         run: |
@@ -96,8 +98,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore
+        run: dotnet restore --locked-mode
+
       - name: Build
-        run: dotnet build --configuration Release -p:ContinuousIntegrationBuild=true
+        run: dotnet build --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
 
       # Windows PowerShell 5.1: in pwsh 7, WebAdministration loads through a compatibility session and the IIS:
       # drive doesn't exist.

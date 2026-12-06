@@ -12,6 +12,10 @@
 dotnet build
 ```
 
+Every project has a committed `packages.lock.json`, and CI restores in locked mode. When you change a
+`PackageReference`, run `dotnet restore` and commit the lock file changes with it
+([ADR 0010](docs/decisions/0010-locked-nuget-restore.md)).
+
 ## test
 
 ```bash

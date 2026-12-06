@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Newtonsoft.Json": {
+        "type": "Direct",
+        "requested": "[13.0.4, )",
+        "resolved": "13.0.4",
+        "contentHash": "pdgNNMai3zv51W5aq268sujXUyx7SNdE2bj1wZcWjAQrKMFZV260lbqYop1d2GM67JI1huLRwxo9ZqnfF/lC6A=="
+      },
+      "NUglify": {
+        "type": "Direct",
+        "requested": "[1.24.1, )",
+        "resolved": "1.24.1",
+        "contentHash": "UR+WxvuIB+1dZ1no6zvT1elYPcR49cdApswHtctnzbWQZl7gprHxkBTvhYGMQfPNwHYTNR4B9dOgpqgUfKiLTw=="
+      },
+      "WebGrease": {
+        "type": "Direct",
+        "requested": "[1.6.0, )",
+        "resolved": "1.6.0",
+        "contentHash": "1d29edoh4IZPLig82coowiPBS1ltxT97PwEIkOk0dHqtJwD9v5C7gPm6Ot1hKHT86otKm04oDQ00x5c+PyVyxw==",
+        "dependencies": {
+          "Antlr": "3.4.1.9004",
+          "Newtonsoft.Json": "5.0.4"
+        }
+      },
+      "Antlr": {
+        "type": "Transitive",
+        "resolved": "3.4.1.9004",
+        "contentHash": "c1S+HBE+KYA5EBxtn25LEK02hHPH/tDQ6RviUTTCJpZIPoputtn8ArsQJy9lVJWZOnw37ufByO2Fmf1M8wpr8Q=="
+      }
+    }
+  }
+}
