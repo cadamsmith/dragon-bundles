@@ -1,0 +1,44 @@
+name: Scorecard
+
+on:
+  # Re-score when branch protection changes (the Branch-Protection check), weekly, and on every push to main.
+  branch_protection_rule:
+  schedule:
+    - cron: '0 6 * * 2'
+  push:
+    branches: [main]
+
+# The scorecard-action refuses to publish results from a workflow with top-level write permissions.
+permissions: read-all
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # upload the SARIF to code scanning
+      id-token: write # publish_results: sign the results for the public API and badge
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run analysis
+        uses: ossf/scorecard-action@v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results.sarif

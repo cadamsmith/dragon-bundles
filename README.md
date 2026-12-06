@@ -3,6 +3,7 @@
 [![NuGet](https://img.shields.io/nuget/v/DragonBundles.svg)](https://www.nuget.org/packages/DragonBundles)
 [![CI](https://github.com/cadamsmith/dragon-bundles/actions/workflows/ci.yml/badge.svg)](https://github.com/cadamsmith/dragon-bundles/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/cadamsmith/dragon-bundles/blob/main/LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/cadamsmith/dragon-bundles/badge)](https://scorecard.dev/viewer/?uri=github.com/cadamsmith/dragon-bundles)
 
 CSS and JavaScript bundling and minification for **both** classic ASP.NET (System.Web, .NET Framework 4.8) and
 ASP.NET Core, with the same registration API and the same bundle URLs on both.
