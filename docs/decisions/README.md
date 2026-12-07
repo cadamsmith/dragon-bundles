@@ -22,3 +22,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0012](0012-bundle-urls-service.md) | ASP.NET Core bundle URLs come from an injectable `IBundleUrls` (replaces `Scripts.Url` / `RenderFormat`) |
 | [0013](0013-keep-css-urls.md) | Style bundles can keep `url()`s as written (`RebaseUrls`, `KeepUrlsIn`), per bundle or per file, on both targets |
 | [0014](0014-bundle-source-root.md) | ASP.NET Core can read bundle sources from outside `wwwroot` (`SourceRoot`), serving only the folders bundles need |
+| [0015](0015-build-on-the-dotnet-11-sdk.md) | Build on the .NET 11 SDK and SourceLink 11; targets stay `net8.0;net10.0;net48` |

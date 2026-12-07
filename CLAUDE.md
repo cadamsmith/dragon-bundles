@@ -179,7 +179,7 @@ them is [docs/migration-walkthrough.md](docs/migration-walkthrough.md).
 
 ## target frameworks
 
-`net8.0;net10.0;net48`. The ASP.NET Core implementation compiles for both `net8.0` and `net10.0` from the same source; ASP.NET Core types come from the versionless `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (net8.0 + net10.0). System.Web types come from `Microsoft.AspNet.Web.Optimization` and `Microsoft.AspNet.Mvc` NuGet packages (net48 only). `Microsoft.NETFramework.ReferenceAssemblies` enables cross-compilation of the net48 target on Mac.
+`net8.0;net10.0;net48`, built with the .NET 11 SDK (`global.json`; [ADR 0015](docs/decisions/0015-build-on-the-dotnet-11-sdk.md)). The ASP.NET Core implementation compiles for both `net8.0` and `net10.0` from the same source; ASP.NET Core types come from the versionless `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (net8.0 + net10.0). System.Web types come from `Microsoft.AspNet.Web.Optimization` and `Microsoft.AspNet.Mvc` NuGet packages (net48 only). `Microsoft.NETFramework.ReferenceAssemblies` enables cross-compilation of the net48 target on Mac.
 
 The net48 package references are **floors** consumers inherit (MVC 5.0.0, Web.Optimization 1.1.3, Newtonsoft.Json
 13.0.1, the last only to lift WebGrease's vulnerable transitive 5.0.4). Don't raise them, and don't accept Dependabot
