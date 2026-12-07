@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.7.0 (2026-12-06)
 
 ### added
 - **`IBundleUrls` on ASP.NET Core**, the replacement for `Scripts.Url`, `Styles.Url` and `RenderFormat`.
