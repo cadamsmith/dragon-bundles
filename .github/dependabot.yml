@@ -19,6 +19,9 @@ updates:
       - dependency-name: 'Microsoft.AspNet.Mvc'
       - dependency-name: 'Microsoft.AspNet.Web.Optimization'
       - dependency-name: 'Newtonsoft.Json'
+      # The DB0001 analyzer compiles against Roslyn 4.8 so the .NET 8 SDK's compiler can load it: a newer Roslyn makes
+      # older SDKs skip it with CS9057 (#135). See docs/decisions/0011-missing-bundle-name-fails.md.
+      - dependency-name: 'Microsoft.CodeAnalysis.*'
 
   - package-ecosystem: github-actions
     directory: /

@@ -3,6 +3,10 @@
 ## unreleased
 
 ### fixed
+- **The DB0001 analyzer loads on the .NET 8 and .NET 10 SDKs.** 0.7.0 built it against Roslyn 5.12, so those
+  SDKs skipped it with warning CS9057: a bundle tag without a `name` failed only at render time, and a project with
+  `TreatWarningsAsErrors` stopped building. It is back on Roslyn 4.8. (#135)
+
 - **ASP.NET Core, `SourceRoot` with kept CSS urls:** an image or font that a kept (`RebaseUrls = false` or `KeepUrlsIn`)
   stylesheet's `url()` points at is served, also when it is in a folder outside the stylesheet's own top-level
   folder. `UseBundling` worked out the folders to serve from each stylesheet's own folder, but the browser resolves a

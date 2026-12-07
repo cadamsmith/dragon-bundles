@@ -8,6 +8,7 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 |---|---|---|---|
 | Unit tests, ASP.NET Core | `tests/DragonBundles.Tests/*.cs` | net8.0, net10.0 (any OS) | provider, tag helper and minifier logic |
 | Razor build, ASP.NET Core | `MissingBundleNameAnalyzerTests` (`dotnet build` of a throwaway Razor project) | net8.0, net10.0 | the DB0001 analyzer against what the installed SDK's Razor generator really emits |
+| Packaged analyzer on older SDKs | `eng/check-package-consumer.sh` (a throwaway app built against the packed `.nupkg` with `-warnaserror`), CI job `test-net10` | .NET 8 and .NET 10 SDKs (any OS) | an analyzer built against a newer Roslyn than those SDKs' compilers load (CS9057, #135), and DB0001 not firing from the package |
 | End-to-end HTTP, ASP.NET Core | `BundlingIntegrationTests` (`TestServer`) | net8.0, net10.0 | URLs, content types, served bytes |
 | Unit tests, classic ASP.NET | `tests/DragonBundles.Tests/SystemWeb/` | net48 (Windows) | transforms, registration, source-map handler, tag format |
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |
@@ -101,6 +102,18 @@ dotnet build -c Release
 cd samples/CoreSite && ASPNETCORE_ENVIRONMENT=Production dotnet bin/Release/net10.0/CoreSite.dll --urls http://localhost:5080 &
 cd eng/e2e && npm ci && npx playwright install chromium
 E2E_TARGETS='[{"name":"core","url":"http://localhost:5080/"}]' node check.mjs
+```
+
+## packaged analyzer (eng/check-package-consumer.sh)
+
+The repo builds with the newest SDK, whose compiler loads any analyzer, so `MissingBundleNameAnalyzerTests` can't
+notice an analyzer that an older SDK refuses. This script restores the packed package into a new web app, pinned to an
+older SDK by its own `global.json`, and builds it twice: a valid app must build with `-warnaserror`, and one with
+`<script-bundle />` must fail with DB0001. To run it yourself, with that SDK installed:
+
+```bash
+dotnet pack src/DragonBundles/DragonBundles.csproj -c Release -o artifacts/package
+eng/check-package-consumer.sh artifacts/package 8
 ```
 
 ## what is not covered yet

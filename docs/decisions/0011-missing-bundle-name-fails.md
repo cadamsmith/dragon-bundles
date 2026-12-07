@@ -35,6 +35,11 @@ be bound and would be written to the page as an unknown `<script-bundle>` tag.
 - The analyzer relies on an implementation detail of the Razor generator. `MissingBundleNameAnalyzerTests` builds a
   real Razor project with the installed SDK on every test run, so a change in that shape shows up as a failing test,
   and an SDK update (#104) re-checks it.
+- The Roslyn 4.8 reference is a ceiling for every SDK the package supports: an analyzer built against a newer
+  compiler is skipped with warning CS9057 by an older SDK, which loses DB0001 and fails any build with
+  `TreatWarningsAsErrors`. 0.7.0 shipped that way after a Dependabot bump (#135). Dependabot now ignores
+  `Microsoft.CodeAnalysis.*`, and CI builds a consumer app against the packed package with the .NET 8 and .NET 10 SDKs
+  (`eng/check-package-consumer.sh`).
 - Unknown bundle names (a `name` that was never registered) are not covered here.
 
 ## Date

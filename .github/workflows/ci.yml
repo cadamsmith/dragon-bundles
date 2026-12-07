@@ -40,7 +40,15 @@ jobs:
         run: dotnet test --no-build --configuration Release --framework net10.0
 
       - name: Pack
-        run: dotnet pack src/DragonBundles/DragonBundles.csproj --no-build --configuration Release -p:ContinuousIntegrationBuild=true
+        run: dotnet pack src/DragonBundles/DragonBundles.csproj --no-build --configuration Release -p:ContinuousIntegrationBuild=true --output artifacts/package
+
+      # The packaged DB0001 analyzer must load on the oldest SDKs consumers build with (Roslyn 4.8, ADR 0011). The
+      # build above runs on the newest SDK, whose compiler loads any analyzer, so only a consumer build catches it (#135).
+      - name: Consumer build on the .NET 8 SDK
+        run: eng/check-package-consumer.sh artifacts/package 8
+
+      - name: Consumer build on the .NET 10 SDK
+        run: eng/check-package-consumer.sh artifacts/package 10
 
   test-net48:
     runs-on: windows-latest
