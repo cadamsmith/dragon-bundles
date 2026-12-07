@@ -12,6 +12,7 @@
     <Project Path="samples/Mvc5Site/Mvc5Site.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/DragonBundles.Analyzers/DragonBundles.Analyzers.csproj" />
     <Project Path="src/DragonBundles/DragonBundles.csproj" />
   </Folder>
   <Folder Name="/tests/">

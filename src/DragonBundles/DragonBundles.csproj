@@ -55,6 +55,15 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!--
+    The Roslyn analyzers (DB0001, a bundle tag helper without a name) ship inside this package, so a consumer gets them
+    with the tag helpers. Built, not referenced: the library doesn't use them itself.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\DragonBundles.Analyzers\DragonBundles.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\DragonBundles.Analyzers\bin\$(Configuration)\netstandard2.0\DragonBundles.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="NUglify" Version="1.24.1" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" />

@@ -54,6 +54,11 @@
     <ProjectReference Include="..\..\src\DragonBundles\DragonBundles.csproj" />
   </ItemGroup>
 
+  <!-- The analyzer DLL is copied next to the tests, which build a Razor project with it (MissingBundleNameAnalyzerTests). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net10.0'">
+    <ProjectReference Include="..\..\src\DragonBundles.Analyzers\DragonBundles.Analyzers.csproj" />
+  </ItemGroup>
+
   <!-- net48: the live-host tests run samples/Mvc5Site in-process (see docs/testing.md). -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <ProjectReference Include="..\..\samples\Mvc5Site\Mvc5Site.csproj" />

@@ -33,6 +33,11 @@ Only five types are public — everything else is `internal`:
 - `StyleTagHelper` — `<style-bundle name="...">` Razor tag helper (Razor sets its `ViewContext`, used for `PathBase`)
 - `ScriptTagHelper` — `<script-bundle name="...">` Razor tag helper (same)
 
+Both tag helpers throw (`BundleElementName.Require`) when `name` is missing or empty: Razor binds the element without
+it and doesn't enforce `required`. At build time the **DB0001** analyzer (`src/DragonBundles.Analyzers`, netstandard2.0,
+Roslyn 4.8, packed into `analyzers/dotnet/cs` of the same package) reports it from the Razor-generated C#
+([ADR 0011](docs/decisions/0011-missing-bundle-name-fails.md)).
+
 ### internal type hierarchy — net8.0 / net10.0
 
 ```
@@ -133,6 +138,8 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
 - `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix.
+- `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
+  DB0001 from a real `dotnet build` of a throwaway Razor project (#120).
 - `ScriptMapMinifierTests` / `SriHashTests` — the shared helpers both TFMs use.
 - `SampleParityTests` — `samples/CoreSite/wwwroot` holds the same files as `samples/Mvc5Site`.
 
