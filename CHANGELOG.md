@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.7.1 (2026-12-06)
 
 ### fixed
 - **The DB0001 analyzer loads on the .NET 8 and .NET 10 SDKs.** 0.7.0 built it against Roslyn 5.12, so those
