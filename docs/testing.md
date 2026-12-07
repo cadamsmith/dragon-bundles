@@ -84,13 +84,15 @@ The `e2e-browser` CI job builds in Release, then:
 
 1. `start-iis.ps1` installs IIS with ASP.NET 4.x if needed, and hosts the MVC 5 sample in an integrated-pipeline app
    pool twice: at the root of `:8080`, and as the application `/legacyapp` under an empty site on `:8081`.
-2. `start-core.ps1` runs the ASP.NET Core sample (Production) on `:5080`, and on `:5081` with `--PathBase=/coreapp`.
+2. `start-core.ps1` runs the ASP.NET Core sample (Production) on `:5080`, on `:5081` with `--PathBase=/coreapp`, and
+   on `:5082` with no `wwwroot` and `--SourceRoot` pointing at `samples/Mvc5Site` (a just-migrated app, ADR 0014).
 3. `check.mjs` (Playwright, headless Chromium) opens each and fails on:
    - any console error or failed request (a rejected SRI hash is both);
    - scripts that didn't run (`window.dragonReady`), or CSS that didn't apply, including the image a rewritten
      `url()` points at;
    - a source map or map source that doesn't resolve the way devtools resolves it;
-   - any `~/` bundle served at different paths by the two apps.
+   - any `~/` bundle served at different paths by the two apps;
+   - a target's `forbidden` paths (files under its source root that no bundle needs) not being 404s.
 
 To run it locally against the Core sample:
 

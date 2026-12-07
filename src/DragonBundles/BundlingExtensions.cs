@@ -15,6 +15,7 @@ public static class BundlingExtensions
         configure?.Invoke(options);
 
         services.AddSingleton(options);
+        services.AddSingleton<BundleSourceRoot>();
         services.AddSingleton<StyleBundleProvider>();
         services.AddSingleton<ScriptBundleProvider>();
 
@@ -34,7 +35,17 @@ public static class BundlingExtensions
         ScriptBundleProvider scripts = app.ApplicationServices.GetRequiredService<ScriptBundleProvider>();
         IWebHostEnvironment webEnv = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
 
+        BundleSourceRoot sourceRoot = app.ApplicationServices.GetRequiredService<BundleSourceRoot>();
+
         configure(new BundleConfigurator(styles, scripts));
+
+        // Sources read from outside the web root (BundlingOptions.SourceRoot) are served too, but only the folders the
+        // bundles need, after wwwroot, so a file moved there wins (ADR 0014).
+        List<IFileProvider> fileProviders = [styles, scripts, webEnv.WebRootFileProvider];
+        if (!sourceRoot.IsWebRoot)
+        {
+            fileProviders.Add(new SourceFoldersFileProvider(sourceRoot.FileProvider, NeededPaths(styles, scripts, sourceRoot)));
+        }
 
         FileExtensionContentTypeProvider extensions = new();
         extensions.Mappings[".map"] = "application/json";
@@ -42,7 +53,7 @@ public static class BundlingExtensions
 
         app.UseStaticFiles(new StaticFileOptions
         {
-            FileProvider = new CompositeFileProvider(styles, scripts, webEnv.WebRootFileProvider),
+            FileProvider = new CompositeFileProvider(fileProviders),
             ContentTypeProvider = contentTypeProvider,
             OnPrepareResponse = ctx =>
             {
@@ -66,6 +77,20 @@ public static class BundlingExtensions
         });
 
         return app;
+    }
+
+    // What a page that uses the bundles requests from the source root: every source file, and every file a style
+    // source's relative url() points at. A stylesheet that can't be read yet (Development) contributes only itself.
+    static IEnumerable<string> NeededPaths(StyleBundleProvider styles, ScriptBundleProvider scripts, BundleSourceRoot root)
+    {
+        IEnumerable<string> sources = styles.Bundles.Concat<Bundle>(scripts.Bundles).SelectMany(b => b.SourceFiles)
+            .Select(url => "/" + url.TrimStart('/'));
+        IEnumerable<string> cssTargets = styles.Bundles.SelectMany(b => b.SourceFiles).Distinct().SelectMany(url =>
+        {
+            string path = Path.Combine(root.Path, url.TrimStart('/'));
+            return File.Exists(path) ? CssUrlRebaser.RelativeTargets(File.ReadAllText(path), url) : [];
+        });
+        return sources.Concat(cssTargets);
     }
 
     // Bundles first (a bundle served at a path such as /bundles/jquery has no extension), then file extensions.

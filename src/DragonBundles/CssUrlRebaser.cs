@@ -34,6 +34,27 @@ static class CssUrlRebaser
         });
     }
 
+    /// <summary>
+    /// The root-relative files the stylesheet's relative <c>url()</c>s point at, without query or fragment:
+    /// <c>url(../fonts/a.woff?#iefix)</c> in <c>/Content/site.css</c> is <c>/fonts/a.woff</c>.
+    /// </summary>
+    public static IEnumerable<string> RelativeTargets(string css, string sourceUrl)
+    {
+        string sourceDirectory = sourceUrl.Substring(0, sourceUrl.LastIndexOf('/') + 1);
+        foreach (Match m in _url.Matches(css))
+        {
+            string url = m.Groups[2].Value;
+            if (url.Length == 0 || url.StartsWith("/", StringComparison.Ordinal) || url.StartsWith("#", StringComparison.Ordinal)
+                || url.IndexOf(':') >= 0)
+            {
+                continue;
+            }
+
+            int end = url.IndexOfAny(['?', '#']);
+            yield return NormalizePath(sourceDirectory + (end >= 0 ? url.Substring(0, end) : url));
+        }
+    }
+
     static string RebaseUrl(string url, string sourceDirectory, string bundleDirectory)
     {
         if (url.Length == 0 || url.StartsWith("/", StringComparison.Ordinal) || url.StartsWith("#", StringComparison.Ordinal)

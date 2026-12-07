@@ -37,4 +37,17 @@ public sealed class BundlingOptions
     /// the two targets bundle the same files the same way. Applies to bundles registered after it is set.
     /// </summary>
     public bool PreserveFileOrder { get; set; }
+
+    /// <summary>
+    /// ASP.NET Core only: the folder bundle sources are read from, instead of the web root (<c>wwwroot</c>). Absolute,
+    /// or relative to the content root: <c>"."</c> is the project folder, where a just-migrated MVC 5 app still keeps
+    /// <c>Scripts/</c> and <c>Content/</c>. Default <see langword="null"/>: the web root.
+    /// </summary>
+    /// <remarks>
+    /// <c>UseBundling</c> then also serves, as static files, the top-level folders of that root that bundles need: the
+    /// ones their source files are in (for Development's per-file tags) and the ones their CSS <c>url()</c>s point into
+    /// (images, fonts). Nothing else under it is served. <c>dotnet publish</c> doesn't copy those folders unless the
+    /// project includes them as content. See docs/decisions/0014-bundle-source-root.md.
+    /// </remarks>
+    public string? SourceRoot { get; set; }
 }
