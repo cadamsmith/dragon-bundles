@@ -94,10 +94,17 @@ against the file's own URL in debug mode, as it did on System.Web.
 This is a good place to stop for a while: the legacy app now runs on the same bundle definitions it will have on
 ASP.NET Core, and it can minify modern CSS/JS that WebGrease rejected.
 
-## 5. Move the static files
+## 5. Move the static files, or point at them
 
 ASP.NET Core serves from `wwwroot`. Move `Content/` and `Scripts/` there **with the same folder names**, so
 `~/Content/site.css` still names the same file (see `samples/CoreSite/wwwroot`).
+
+Or leave them where they are for now and set `o.SourceRoot = "."` in step 6: bundles are read from the project folder,
+and the folders they need (sources, and what their CSS `url()`s point at, such as `fonts/`) are served from there. No
+other file in the project folder is served. For `dotnet publish`, add
+`<Content Include="Scripts\**;Content\**;fonts\**" CopyToPublishDirectory="PreserveNewest" />` to the project. CI
+runs `samples/CoreSite` this way against `samples/Mvc5Site`'s own folders ([ADR 0014](decisions/0014-bundle-source-root.md)).
+The move to `wwwroot` can then come later, without changing a URL.
 
 ## 6. Register the same bundles in `Program.cs`
 
@@ -106,6 +113,7 @@ builder.Services.AddBundling(o =>
 {
     o.EmitIntegrity = false;   // only if you turned it off in step 3
     o.EmitDataBundle = false;
+    o.SourceRoot = ".";        // only if Scripts/ and Content/ stayed at the project root in step 5
 });
 
 app.UseBundling(bundles => bundles

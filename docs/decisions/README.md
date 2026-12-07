@@ -21,3 +21,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0011](0011-missing-bundle-name-fails.md) | A bundle tag helper without a `name` fails the build (DB0001) and throws if rendered |
 | [0012](0012-bundle-urls-service.md) | ASP.NET Core bundle URLs come from an injectable `IBundleUrls` (replaces `Scripts.Url` / `RenderFormat`) |
 | [0013](0013-keep-css-urls.md) | Style bundles can keep `url()`s as written (`RebaseUrls`, `KeepUrlsIn`), per bundle or per file, on both targets |
+| [0014](0014-bundle-source-root.md) | ASP.NET Core can read bundle sources from outside `wwwroot` (`SourceRoot`), serving only the folders bundles need |

@@ -75,7 +75,8 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
   same bundle. Any other name (`"site"`) is served under the library's own prefix instead:
   `/bundles/css/site.min.css` on ASP.NET Core, `/bundles/css/site` on classic ASP.NET.
 - Source files can be written as `BundleConfig` writes them (`~/Scripts/app.js`) on both targets. On ASP.NET Core they
-  are read from `wwwroot`, so move `Scripts/` and `Content/` there with the same folder names.
+  are read from `wwwroot`: move `Scripts/` and `Content/` there with the same folder names, or leave them where they
+  are for now with `o.SourceRoot = "."` (see [source root](https://github.com/cadamsmith/dragon-bundles#source-root)).
 - Only the registration and rendering calls change. Pages, other sites and tests that request the bundle URLs keep
   working.
 - To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](https://github.com/cadamsmith/dragon-bundles#tag-attributes)).
@@ -289,6 +290,28 @@ bundles.AddStyleBundle("site", "/css/**/*.css");
 
 Outside Development, a missing source file throws `FileNotFoundException` at startup. In Development, files aren't
 read at startup, so a missing one shows up as a 404 for its per-file tag.
+
+### source root
+
+Sources are read from `wwwroot` by default. An app that still has its legacy `Scripts/` and `Content/` at the project
+root can read them from there:
+
+```csharp
+builder.Services.AddBundling(o => o.SourceRoot = ".");   // relative to the content root, or absolute
+```
+
+`UseBundling` then also serves, after `wwwroot`, the top-level folders of that root the bundles need: the ones their
+source files are in (Development renders a tag per file) and the ones their CSS `url()`s point into, such as `fonts/`.
+Nothing else under it is served, so `appsettings.json`, views and code stay private. `dotnet publish` only copies
+`wwwroot`, so include the folders:
+
+```xml
+<ItemGroup>
+  <Content Include="Scripts\**;Content\**;fonts\**" CopyToPublishDirectory="PreserveNewest" />
+</ItemGroup>
+```
+
+Moving the folders to `wwwroot` later, and dropping the option, changes no URL. Classic ASP.NET ignores `SourceRoot`.
 
 ### configuring minification
 

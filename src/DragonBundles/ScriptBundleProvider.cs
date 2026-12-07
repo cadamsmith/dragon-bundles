@@ -1,6 +1,8 @@
 namespace DragonBundles;
 
-sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions options) : BundleProvider<ScriptBundle>(env, "/bundles/js/")
+// The source root comes from DI (one per app, ADR 0014); tests that construct a provider directly get one of its own.
+sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions options, BundleSourceRoot? sourceRoot = null)
+    : BundleProvider<ScriptBundle>(env, sourceRoot ?? new BundleSourceRoot(env, options), "/bundles/js/")
 {
     protected override string ContentType => "text/javascript";
     protected override string Extension => "js";
