@@ -24,7 +24,9 @@ folder too, but behind request filtering and handler mappings ASP.NET Core doesn
 - `UseBundling` then also serves files from that root, after the bundles and `wwwroot` (a file moved to `wwwroot` wins).
   `SourceFoldersFileProvider` serves only an allow-list worked out at startup:
   - the top-level folder of every resolved bundle source (`/Scripts`, `/Content`);
-  - the top-level folder of every file a style source's relative `url()` points at (`/fonts`);
+  - the top-level folder of every file a style source's relative `url()` points at (`/fonts`), resolved from the
+    stylesheet's folder. For a file whose urls the bundle keeps as written (ADR 0013), also resolved from the
+    bundle's URL, where the browser requests them in production (#134);
   - a root-level file in either list, alone.
 
   It refuses any path with `..`, `\` or `:`, and it never lists directories. `PhysicalFileProvider`'s default

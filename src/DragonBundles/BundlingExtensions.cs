@@ -81,15 +81,25 @@ public static class BundlingExtensions
 
     // What a page that uses the bundles requests from the source root: every source file, and every file a style
     // source's relative url() points at. A stylesheet that can't be read yet (Development) contributes only itself.
+    // A url() is resolved from the stylesheet's folder, where a rebased one points and where Development's per-file
+    // tag serves it from. One the bundle keeps as written is also resolved from the bundle's URL, where the browser
+    // requests it in production (#134, ADR 0014).
     static IEnumerable<string> NeededPaths(StyleBundleProvider styles, ScriptBundleProvider scripts, BundleSourceRoot root)
     {
         IEnumerable<string> sources = styles.Bundles.Concat<Bundle>(scripts.Bundles).SelectMany(b => b.SourceFiles)
             .Select(url => "/" + url.TrimStart('/'));
-        IEnumerable<string> cssTargets = styles.Bundles.SelectMany(b => b.SourceFiles).Distinct().SelectMany(url =>
+        IEnumerable<string> cssTargets = styles.Bundles.SelectMany(b => b.SourceFiles.SelectMany(url =>
         {
             string path = Path.Combine(root.Path, url.TrimStart('/'));
-            return File.Exists(path) ? CssUrlRebaser.RelativeTargets(File.ReadAllText(path), url) : [];
-        });
+            if (!File.Exists(path))
+            {
+                return [];
+            }
+
+            string css = File.ReadAllText(path);
+            IEnumerable<string> targets = CssUrlRebaser.RelativeTargets(css, url);
+            return b.RebasesUrlsIn(url) ? targets : targets.Concat(CssUrlRebaser.RelativeTargets(css, styles.BaseUrl(b.Name)));
+        }));
         return sources.Concat(cssTargets);
     }
 
