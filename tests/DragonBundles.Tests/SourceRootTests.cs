@@ -30,6 +30,9 @@ public abstract class SourceRootFixture(string environment) : IAsyncLifetime
         Write("Content/site.css", "h1 { background: url(img/bg.png); } @font-face { src: url('../fonts/f.woff?#iefix'); }");
         Write("Content/img/bg.png", "png");
         Write("fonts/f.woff", "woff");
+        // Kept as written (#134): the browser resolves its url() from the bundle's folder (/Content/), not the file's.
+        Write("Content/theme/site.css", "body { background: url(../img/leaf.png); }");
+        Write("img/leaf.png", "png");
         Write("appsettings.json", "{ \"Secret\": \"s3cr3t\" }");
         Write("Program.cs", "// code");
         Write("Views/Home/Index.cshtml", "view");
@@ -49,7 +52,8 @@ public abstract class SourceRootFixture(string environment) : IAsyncLifetime
         _app.UsePathBase("/myapp");
         _app.UseBundling(bundles => bundles
             .AddScriptBundle("~/bundles/app", "~/Scripts/app.js", "~/Scripts/jquery-{version}.js")
-            .AddStyleBundle("~/Content/css", "~/Content/site.css"));
+            .AddStyleBundle("~/Content/css", "~/Content/site.css")
+            .AddStyleBundle("~/Content/theme-css", o => o.RebaseUrls = false, "~/Content/theme/site.css"));
 
         await _app.StartAsync();
         Client = _app.GetTestClient();
@@ -129,6 +133,19 @@ public class SourceRootTests(ProductionSourceRootFixture fixture) : IClassFixtur
             Uri resolved = new(bundle, target[4..^1].Trim('\''));
             Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(resolved)).StatusCode);
         }
+    }
+
+    // #134: a kept url() is resolved by the browser from the bundle's URL, so that folder must be served too.
+    [Fact]
+    public async Task AKeptCssUrl_ResolvesToAServedFile()
+    {
+        string bundleUrl = SourceRootFixture.Urls(fixture.Render("~/Content/theme-css", script: false), "href").Single();
+        string css = await fixture.Client.GetStringAsync(bundleUrl);
+        Assert.Contains("url(../img/leaf.png)", css, StringComparison.Ordinal);
+
+        Uri resolved = new(new Uri(fixture.Client.BaseAddress!, bundleUrl), "../img/leaf.png");
+        Assert.Equal("/myapp/img/leaf.png", resolved.AbsolutePath);
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(resolved)).StatusCode);
     }
 
     [Theory]
