@@ -1,6 +1,9 @@
 namespace DragonBundles;
 
-abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory)
+/// <param name="env">The host environment (Development or not).</param>
+/// <param name="sourceRoot">Where sources are read from: the web root, or <see cref="BundlingOptions.SourceRoot"/>.</param>
+/// <param name="bundleDirectory">The URL folder plain-named bundles are served from.</param>
+abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourceRoot, string bundleDirectory)
     : IFileProvider, IDisposable where T : Bundle
 {
     // Rebuilds wait for source files to settle: a change event can arrive while the editor or deploy tool is
@@ -12,8 +15,8 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     // Bundles registered under a path name (#79), keyed by their root-relative URL path ("/bundles/jquery").
     readonly Dictionary<string, T> _bundlesByPath = new(StringComparer.OrdinalIgnoreCase);
     readonly bool _isDevelopment = env.IsEnvironment(Environments.Development);
-    readonly IFileProvider _webRootFileProvider = env.WebRootFileProvider;
-    protected readonly string WebRootPath = env.WebRootPath;
+    readonly IFileProvider _sourceFileProvider = sourceRoot.FileProvider;
+    readonly string _sourceRootPath = sourceRoot.Path;
 
     readonly object _rebuildLock = new();
     readonly Dictionary<string, Timer> _rebuildTimers = [];
@@ -73,7 +76,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     void WatchBundle(T bundle)
     {
         List<IChangeToken> tokens = [.. bundle.SourceFiles
-            .Select(f => _webRootFileProvider.Watch(f.TrimStart('/')))];
+            .Select(f => _sourceFileProvider.Watch(f.TrimStart('/')))];
         CompositeChangeToken composite = new(tokens);
         composite.RegisterChangeCallback(_ =>
         {
@@ -163,7 +166,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         return !file.Exists || file.Length == 0;
     });
 
-    string SourcePath(string sourceUrl) => Path.Combine(WebRootPath, sourceUrl.TrimStart('/'));
+    protected string SourcePath(string sourceUrl) => Path.Combine(_sourceRootPath, sourceUrl.TrimStart('/'));
 
     public string GetUrl(string name) => GetTag(name).Url;
 
@@ -258,7 +261,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             string pattern = raw.StartsWith("~/", StringComparison.Ordinal) ? raw[1..] : raw;
             if (VersionPattern.IsVersionPattern(pattern))
             {
-                result.AddRange(VersionPattern.Resolve(bundleName, WebRootPath, pattern));
+                result.AddRange(VersionPattern.Resolve(bundleName, _sourceRootPath, pattern));
                 continue;
             }
 
@@ -271,7 +274,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             Matcher matcher = new();
             matcher.AddInclude(pattern.TrimStart('/'));
             PatternMatchingResult matchResult = matcher.Execute(
-                new DirectoryInfoWrapper(new DirectoryInfo(WebRootPath)));
+                new DirectoryInfoWrapper(new DirectoryInfo(_sourceRootPath)));
             result.AddRange(matchResult.Files
                 .OrderBy(f => f.Path)
                 .Select(f => "/" + f.Path.Replace('\\', '/'))
@@ -280,6 +283,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         }
         return result;
     }
+
+    /// <summary>Every registered bundle, with its resolved source URLs.</summary>
+    public IEnumerable<T> Bundles => _bundles.Values;
 
     public List<string> GetSourceUrls(string name) =>
         _bundles.TryGetValue(Key(name), out T? bundle) ? bundle.SourceFiles : [];

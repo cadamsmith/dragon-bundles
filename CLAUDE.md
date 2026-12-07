@@ -29,7 +29,7 @@ Only eight types are public — everything else is `internal`:
 
 - `IBundleConfigurator` — fluent interface for registering bundles (`AddStyleBundle`, `AddScriptBundle`)
 - `BundlingExtensions` — `IServiceCollection.AddBundling(Action<BundlingOptions>?)` and `IApplicationBuilder.UseBundling(Action<IBundleConfigurator>)`
-- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`), which optional tag attributes to emit (`EmitIntegrity`, `EmitDataBundle`), and `PreserveFileOrder` (net48 only; no effect on ASP.NET Core), configured via `AddBundling`
+- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`), which optional tag attributes to emit (`EmitIntegrity`, `EmitDataBundle`), `PreserveFileOrder` (net48 only; no effect on ASP.NET Core) and `SourceRoot` (ASP.NET Core only), configured via `AddBundling`
 - `StyleTagHelper` — `<style-bundle name="...">` Razor tag helper (Razor sets its `ViewContext`, used for `PathBase`)
 - `ScriptTagHelper` — `<script-bundle name="...">` Razor tag helper (same)
 - `IBundleUrls` — `Script(name)` / `Style(name)`: a bundle's PathBase-prefixed `?v=` URL and integrity, from the same
@@ -71,8 +71,8 @@ Framework has): `BundlingOptions`, `StyleBundleOptions`, `BundleAddress` (path n
 
 ### request flow — net8.0 / net10.0
 
-1. `AddBundling()` registers `StyleBundleProvider` and `ScriptBundleProvider` as singletons.
-2. `UseBundling(configure)` runs the configure action (populating the providers), then calls `UseStaticFiles` with a `CompositeFileProvider` that layers the two bundle providers over `WebRootFileProvider`, a `BundleContentTypeProvider` (path-named bundles have no extension), and an `OnPrepareResponse` that sets the cache headers.
+1. `AddBundling()` registers `StyleBundleProvider` and `ScriptBundleProvider` as singletons, sharing one `BundleSourceRoot`: the web root, or `BundlingOptions.SourceRoot` ([ADR 0014](docs/decisions/0014-bundle-source-root.md)). Sources are read, globbed, version-matched and watched there.
+2. `UseBundling(configure)` runs the configure action (populating the providers), then calls `UseStaticFiles` with a `CompositeFileProvider` that layers the two bundle providers over `WebRootFileProvider`, a `BundleContentTypeProvider` (path-named bundles have no extension), and an `OnPrepareResponse` that sets the cache headers. With a `SourceRoot`, a `SourceFoldersFileProvider` comes last: it serves from that root only the top-level folders bundle sources live in and their CSS `url()`s point into, never `..` paths or directory listings.
 3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing` and `BundleConfig` `{version}` tokens via `VersionPattern` (System.Web's expression and ignore list; net48 leaves the token to System.Web) ([ADR 0009](docs/decisions/0009-version-tokens-match-system-web.md)), then in non-Development environments builds the bundle (`BuildContent()`) and publishes it as one immutable `BundleBuild` snapshot (content, source map, 8-char SHA-256 `Version`, `sha384-` `Integrity`, last-modified), swapped in with a single `Volatile.Write`. Missing source files throw `FileNotFoundException`.
 4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
 5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production they call `GetTag(name)`, which returns the `?v={Version}` URL and the integrity from **one** snapshot. Never read URL and integrity from separate snapshots. `UseBundling` sends `immutable` caching only when a request's `?v=` is the current build (`IsCurrentVersion`); otherwise `no-cache`.
@@ -150,6 +150,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
 - `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix.
 - `KeepCssUrlsTests` — `StyleBundleOptions.RebaseUrls` / `KeepUrlsIn` (#123).
+- `SourceRootTests` / `SourceRootResolutionTests` / `SourceFoldersFileProviderTests` — `BundlingOptions.SourceRoot`: reading, the served allow-list, what stays private (#122).
 - `BundleUrlsTests` / `DevelopmentBundleUrlsTests` — `IBundleUrls` under a PathBase: same URL and integrity as the tag
   helper, served bytes, Development builds on demand (#121).
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
@@ -172,7 +173,8 @@ the reasons for each are in [docs/testing.md](docs/testing.md).
 
 `samples/CoreSite` is the ASP.NET Core counterpart of `samples/Mvc5Site`. Keep their shared bundle registrations
 identical, and keep `CoreSite/wwwroot/{Content,Scripts}` in step with the MVC sample's files: the `e2e-browser` CI job
-(`eng/e2e/`) checks both in IIS, Kestrel and Chromium and compares their bundle URLs. The user-facing guide built on
+(`eng/e2e/`) checks both in IIS, Kestrel and Chromium and compares their bundle URLs. One Kestrel target runs CoreSite
+with `--SourceRoot` pointing at `samples/Mvc5Site`, so the MVC sample's files double as a just-migrated app's. The user-facing guide built on
 them is [docs/migration-walkthrough.md](docs/migration-walkthrough.md).
 
 ## target frameworks

@@ -2,7 +2,9 @@ using DragonBundles;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
-builder.Services.AddBundling();
+// Optional, to read bundle sources from outside wwwroot (#122): --SourceRoot=../Mvc5Site --webroot=no-wwwroot serves
+// the MVC 5 sample's own Scripts/ and Content/, as in an app that was just migrated and hasn't moved them yet.
+builder.Services.AddBundling(o => o.SourceRoot = builder.Configuration["SourceRoot"]);
 
 WebApplication app = builder.Build();
 

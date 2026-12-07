@@ -14,6 +14,12 @@
   `CssRewriteUrlTransform`. Rebasing stays the default. On ASP.NET Core a `KeepUrlsIn` entry that isn't one of the
   bundle's files throws at startup. (#123, ADR 0013)
 
+- **`BundlingOptions.SourceRoot` (ASP.NET Core):** read bundle sources from a folder other than `wwwroot`, such as the
+  project folder (`o.SourceRoot = "."`), where a just-migrated MVC 5 app still keeps `Scripts/` and `Content/`.
+  `UseBundling` also serves the folders those bundles need (their sources, for Development's per-file tags, and the
+  folders their CSS `url()`s point into, such as `fonts/`) and nothing else under that root. For `dotnet publish`, add
+  the folders as content. (#122, ADR 0014)
+
 ### fixed
 - **ASP.NET Core, Development:** a bundle requested by its URL (now possible through `IBundleUrls`) is built on each
   request. It used to be served empty. (#121)

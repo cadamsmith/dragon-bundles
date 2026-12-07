@@ -12,6 +12,7 @@
 //   - every script bundle's source map resolves the way devtools resolves it: sourceMappingURL relative to the
 //     script, each "sources" entry relative to the map, all 200.
 //   - ~/bundles/dragon (a {version} token) ran its matched files and none of the near-misses next to them.
+//   - paths listed in a target's "forbidden" (files under a SourceRoot no bundle needs) are 404s.
 //   - ~/bundles/kept-urls (RebaseUrls = false) serves its url() exactly as written, the same bytes on every target.
 // Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base),
 // and ~/bundles/dragon ran the same files in the same order.
@@ -113,6 +114,13 @@ try {
     if (keptResponse.status() !== 200) fail(target, `~/bundles/kept-urls returned ${keptResponse.status()}`);
     else if (!keptCss[target.name].includes('url(../img/dragon.svg)')) {
       fail(target, `~/bundles/kept-urls: url() was rewritten (${keptCss[target.name].slice(0, 200)})`);
+    }
+
+    // A target reading bundle sources from outside wwwroot (SourceRoot, #122) serves only the folders the bundles need:
+    // each path in "forbidden" exists under that root and must be a 404.
+    for (const path of target.forbidden ?? []) {
+      const status = (await page.request.get(new URL(path, target.url).href)).status();
+      if (status !== 404) fail(target, `${path} must not be served, got ${status}`);
     }
 
     console.log(`[${target.name}] ${tags.length} bundle tags checked at ${target.url}`);

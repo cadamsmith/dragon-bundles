@@ -1,6 +1,8 @@
 namespace DragonBundles;
 
-sealed class StyleBundleProvider(IWebHostEnvironment env, BundlingOptions options) : BundleProvider<StyleBundle>(env, "/bundles/css/")
+// The source root comes from DI (one per app, ADR 0014); tests that construct a provider directly get one of its own.
+sealed class StyleBundleProvider(IWebHostEnvironment env, BundlingOptions options, BundleSourceRoot? sourceRoot = null)
+    : BundleProvider<StyleBundle>(env, sourceRoot ?? new BundleSourceRoot(env, options), "/bundles/css/")
 {
     protected override string ContentType => "text/css";
     protected override string Extension => "css";
