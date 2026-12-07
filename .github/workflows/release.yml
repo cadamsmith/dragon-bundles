@@ -38,6 +38,7 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
+            11.0.x
 
       - name: Bump version in csproj
         run: |
@@ -59,7 +60,7 @@ jobs:
         run: dotnet build --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
 
       - name: Pack
-        run: dotnet pack --no-build --configuration Release -p:ContinuousIntegrationBuild=true --output ./artifacts
+        run: dotnet pack src/DragonBundles/DragonBundles.csproj --no-build --configuration Release -p:ContinuousIntegrationBuild=true --output ./artifacts
 
       - name: NuGet login (OIDC → temp API key)
         id: nuget-login

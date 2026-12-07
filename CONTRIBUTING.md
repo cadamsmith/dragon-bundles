@@ -2,7 +2,7 @@
 
 ## prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download), plus the .NET 8 runtime to run the net8.0 tests
+- [.NET 11 SDK](https://dotnet.microsoft.com/download), plus the .NET 8 and .NET 10 runtimes to run the net8.0 and net10.0 tests
 - On macOS/Linux: net48 compiles via `Microsoft.NETFramework.ReferenceAssemblies`, but net48 tests only run on Windows
 - Optional, for the browser checks in `eng/e2e/`: Node 22 (see [docs/testing.md](docs/testing.md))
 

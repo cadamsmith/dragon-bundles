@@ -31,6 +31,10 @@
   on render, with the same details. `ScriptTagHelper.Name` and `StyleTagHelper.Name` are `string?` and no longer
   `required`. (#120, ADR 0011)
 
+### build
+- Built with the .NET 11 SDK and SourceLink 11. The package's target frameworks and dependencies are unchanged.
+  (#104, ADR 0015)
+
 ## 0.6.0 (2026-12-05)
 
 ### added
