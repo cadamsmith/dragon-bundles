@@ -47,17 +47,26 @@ public class ScriptBundleProviderTests : IDisposable
     }
 
     [Fact]
-    public void Add_InDevelopment_DoesNotMinify()
+    public void InDevelopment_TheBundleUrl_IsBuiltWhenRequested_AndReflectsEdits()
     {
+        // Development pages use per-file tags; the bundle URL is only reached through IBundleUrls (#121, ADR 0012),
+        // and is built on each request so it is never stale.
         WriteJsFile("/js/app.js", "function hello() { return 'hi'; }");
         ScriptBundleProvider provider = MakeProvider(Environments.Development);
 
         provider.Add("app", "/js/app.js");
 
-        IFileInfo fileInfo = provider.GetFileInfo("/bundles/js/app.min.js");
-        using Stream stream = fileInfo.CreateReadStream();
-        string content = new StreamReader(stream).ReadToEnd();
-        Assert.Empty(content);
+        Assert.StartsWith("function hello(){return\"hi\"}", Read(provider.GetFileInfo("/bundles/js/app.min.js")), StringComparison.Ordinal);
+
+        WriteJsFile("/js/app.js", "function bye() { return 'bye'; }");
+        Assert.StartsWith("function bye(){return\"bye\"}", Read(provider.GetFileInfo("/bundles/js/app.min.js")), StringComparison.Ordinal);
+        Assert.Matches("^/bundles/js/app\\.min\\.js\\?v=[0-9a-f]{8}$", provider.FindTag("app")!.Value.Url);
+    }
+
+    static string Read(IFileInfo file)
+    {
+        using Stream stream = file.CreateReadStream();
+        return new StreamReader(stream).ReadToEnd();
     }
 
     [Fact]
@@ -475,14 +484,14 @@ public class ScriptBundleProviderTests : IDisposable
     }
 
     [Fact]
-    public void Add_InDevelopment_DoesNotGenerateSourceMap()
+    public void InDevelopment_TheSourceMap_IsBuiltWhenRequested()
     {
         WriteJsFile("/js/app.js", "function hello() { return 'hi'; }");
         ScriptBundleProvider provider = MakeProvider(Environments.Development);
 
         provider.Add("app", "/js/app.js");
 
-        Assert.False(provider.GetFileInfo("/bundles/js/app.min.js.map").Exists);
+        Assert.Contains("\"sources\"", Read(provider.GetFileInfo("/bundles/js/app.min.js.map")), StringComparison.Ordinal);
     }
 
     [Fact]
