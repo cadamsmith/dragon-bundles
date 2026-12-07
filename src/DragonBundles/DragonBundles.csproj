@@ -67,7 +67,13 @@
 
   <ItemGroup>
     <PackageReference Include="NUglify" Version="1.24.1" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
+    <!--
+      SourceLink 11 lists System.IO.Hashing as a package dependency, but its MSBuild tasks load their own copy (tools/).
+      As a package it would only be an unused compile reference, which warns that it doesn't support net8.0. Build-only:
+      nothing of it reaches the library or its consumers (#104).
+    -->
+    <PackageReference Include="System.IO.Hashing" Version="11.0.0" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
