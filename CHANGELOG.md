@@ -8,6 +8,12 @@
   would use: under the request's `PathBase`, with `?v=`. `.Integrity` gives the SRI value of the same build. An unknown
   name throws. `AddBundling` now registers `IHttpContextAccessor`. (#121, ADR 0012)
 
+- **Keep CSS `url()`s as written**, per bundle or per file, on both targets:
+  `AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, files...)`, or `o.KeepUrlsIn.Add("~/Content/x.css")`
+  for some files only. This serves a stylesheet as System.Web served a file included without
+  `CssRewriteUrlTransform`. Rebasing stays the default. On ASP.NET Core a `KeepUrlsIn` entry that isn't one of the
+  bundle's files throws at startup. (#123, ADR 0013)
+
 ### fixed
 - **ASP.NET Core, Development:** a bundle requested by its URL (now possible through `IBundleUrls`) is built on each
   request. It used to be served empty. (#121)

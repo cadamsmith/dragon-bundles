@@ -45,6 +45,7 @@
     <Compile Include="BundleTags.cs" />
     <Compile Include="BundleAddress.cs" />
     <Compile Include="CssUrlRebaser.cs" />
+    <Compile Include="StyleBundleOptions.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net10.0'">

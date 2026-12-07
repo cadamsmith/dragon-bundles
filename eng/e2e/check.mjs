@@ -12,6 +12,7 @@
 //   - every script bundle's source map resolves the way devtools resolves it: sourceMappingURL relative to the
 //     script, each "sources" entry relative to the map, all 200.
 //   - ~/bundles/dragon (a {version} token) ran its matched files and none of the near-misses next to them.
+//   - ~/bundles/kept-urls (RebaseUrls = false) serves its url() exactly as written, the same bytes on every target.
 // Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base),
 // and ~/bundles/dragon ran the same files in the same order.
 import { chromium } from 'playwright';
@@ -26,6 +27,7 @@ const failures = [];
 const fail = (target, message) => failures.push(`[${target.name}] ${message}`);
 const bundlePaths = {};
 const dragonVersions = {};
+const keptCss = {};
 
 const browser = await chromium.launch();
 try {
@@ -104,6 +106,15 @@ try {
       }
     }
 
+    // RebaseUrls = false (#123): ~/bundles/kept-urls (not on the page) serves layout.css's url() exactly as written.
+    // Rebased, it would read url(../Content/img/dragon.svg).
+    const keptResponse = await page.request.get(new URL('bundles/kept-urls', target.url).href);
+    keptCss[target.name] = await keptResponse.text();
+    if (keptResponse.status() !== 200) fail(target, `~/bundles/kept-urls returned ${keptResponse.status()}`);
+    else if (!keptCss[target.name].includes('url(../img/dragon.svg)')) {
+      fail(target, `~/bundles/kept-urls: url() was rewritten (${keptCss[target.name].slice(0, 200)})`);
+    }
+
     console.log(`[${target.name}] ${tags.length} bundle tags checked at ${target.url}`);
     await page.close();
   }
@@ -119,6 +130,8 @@ for (const name of names.slice(1)) {
     const other = bundlePaths[name][bundle];
     if (other !== path) failures.push(`${bundle}: served at ${path} by ${names[0]} but ${other} by ${name}`);
   }
+  // Same bytes for a bundle whose urls are kept as written.
+  if (keptCss[name] !== keptCss[names[0]]) failures.push(`~/bundles/kept-urls: ${names[0]} and ${name} serve different CSS`);
   // Same files, same order, for the same {version} registration.
   if (dragonVersions[name] !== dragonVersions[names[0]]) {
     failures.push(`~/bundles/dragon: ran ${dragonVersions[names[0]]} on ${names[0]} but ${dragonVersions[name]} on ${name}`);

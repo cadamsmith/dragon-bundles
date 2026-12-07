@@ -29,7 +29,8 @@ app.UseBundling(bundles => bundles
     .AddStyleBundle("~/bundles/styles", "~/Content/css/base.css", "~/Content/css/layout.css")
     .AddScriptBundle("~/bundles/legacy", "~/Scripts/utils.js", "~/Scripts/app.js")
     .AddScriptBundle("~/bundles/dragon", "~/Scripts/dragon-{version}.js")
-    .AddStyleBundle("~/Content/theme", "~/Content/css/theme-{version}.css"));
+    .AddStyleBundle("~/Content/theme", "~/Content/css/theme-{version}.css")
+    .AddStyleBundle("~/bundles/kept-urls", o => o.RebaseUrls = false, "~/Content/css/layout.css"));
 
 app.UseRouting();
 app.MapControllerRoute("Default", "{controller=Home}/{action=Index}");

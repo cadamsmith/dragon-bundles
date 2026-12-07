@@ -9,6 +9,14 @@ sealed class BundleConfigurator(StyleBundleProvider styleProvider, ScriptBundleP
         return this;
     }
 
+    public IBundleConfigurator AddStyleBundle(string name, Action<StyleBundleOptions> configure, params string[] files)
+    {
+        StyleBundleOptions options = new();
+        configure(options);
+        styleProvider.Add(name, options, files);
+        return this;
+    }
+
     public IBundleConfigurator AddScriptBundle(string name, params string[] files)
     {
         scriptProvider.Add(name, files);
