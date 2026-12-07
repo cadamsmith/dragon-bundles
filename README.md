@@ -67,6 +67,7 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
 |---|---|---|
 | register | `bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-3.7.1.js")` | `bundles.AddScriptBundle("~/bundles/jquery", "~/Scripts/jquery-3.7.1.js")` |
 | render | `@Html.ScriptBundle("~/bundles/jquery")` | `<script-bundle name="~/bundles/jquery">` |
+| URL only | `@Scripts.Url("~/bundles/jquery")` | `@Bundles.Script("~/bundles/jquery")` (`IBundleUrls`) |
 | served at | `/bundles/jquery?v=...` | `/bundles/jquery?v=...` |
 | source map | `/bundles/jquery.map` | `/bundles/jquery.map` |
 
@@ -110,6 +111,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 |---|---|---|
 | Registration API | `AddStyleBundle` / `AddScriptBundle` | `AddStyleBundle` / `AddScriptBundle` |
 | Rendering API | `@Html.StyleBundle` / `@Html.ScriptBundle` | `<style-bundle>` / `<script-bundle>` tag helpers |
+| Bundle URL in code | `Scripts.Url` / `Styles.Url` (System.Web) | `IBundleUrls` |
 | Minifier | NUglify (replaces WebGrease) | NUglify |
 | Global minification settings | `ConfigureBundling` | `AddBundling` |
 | Dev vs. prod switch | `BundleTable.EnableOptimizations` | `IWebHostEnvironment` (Development) |
@@ -242,6 +244,24 @@ or one from before a rebuild) is sent `no-cache`, so a cache never keeps stale b
 finish being written, and a page always gets a URL and integrity hash from the same build.
 
 Relative `url()` references in CSS files are rewritten relative to the bundle's URL before minification, so stylesheets from different directories compose correctly, including when the app runs under a virtual directory or `UsePathBase`. The tag helpers also prefix the request's `PathBase`.
+
+### bundle URLs in code
+
+For markup the tag helpers don't write (a script loader, inline JS, a custom tag), inject `IBundleUrls`. It replaces
+`Scripts.Url` / `Styles.Url` and `RenderFormat`:
+
+```cshtml
+@inject DragonBundles.IBundleUrls Bundles
+
+<script>loadScript("@Bundles.Script("~/bundles/jquery")");</script>
+
+@{ DragonBundles.BundleReference css = Bundles.Style("~/Content/css"); }
+<link rel="preload" as="style" href="@css.Url" integrity="@css.Integrity" crossorigin="anonymous" />
+```
+
+The URL is the one the tag helpers render: under the request's `PathBase`, with the current build's `?v=`, and
+`Integrity` comes from the same build. An unknown name throws. In Development it is still the bundle's URL (built on
+each request), not one per source file.
 
 Source file paths accept glob patterns:
 
