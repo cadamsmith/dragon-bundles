@@ -1,5 +1,12 @@
 # changelog
 
+## unreleased
+
+### fixed
+- **The DB0001 analyzer loads on the .NET 8 and .NET 10 SDKs.** 0.7.0 built it against Roslyn 5.12, so those
+  SDKs skipped it with warning CS9057: a bundle tag without a `name` failed only at render time, and a project with
+  `TreatWarningsAsErrors` stopped building. It is back on Roslyn 4.8. (#135)
+
 ## 0.7.0 (2026-12-06)
 
 ### added
