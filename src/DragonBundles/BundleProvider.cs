@@ -64,7 +64,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     static string Key(string name) => BundleAddress.IsPath(name) ? BundleAddress.ToRootRelative(name) : name;
 
     /// <summary>The bundle's URL path, without <c>?v=</c>.</summary>
-    protected string BaseUrl(string key) => BundleAddress.IsPath(key) ? key : $"{bundleDirectory}{key}.min.{Extension}";
+    internal string BaseUrl(string key) => BundleAddress.IsPath(key) ? key : $"{bundleDirectory}{key}.min.{Extension}";
 
     // Builds the bundle and publishes the result in one reference assignment.
     void Publish(T bundle)

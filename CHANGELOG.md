@@ -1,5 +1,14 @@
 # changelog
 
+## unreleased
+
+### fixed
+- **ASP.NET Core, `SourceRoot` with kept CSS urls:** an image or font that a kept (`RebaseUrls = false` or `KeepUrlsIn`)
+  stylesheet's `url()` points at is served, also when it is in a folder outside the stylesheet's own top-level
+  folder. `UseBundling` worked out the folders to serve from each stylesheet's own folder, but the browser resolves a
+  kept `url()` from the bundle's URL, so `url(../img/leaf.png)` in `Content/theme/site.css`, bundled as
+  `~/Content/css`, was a 404 at `/img/leaf.png`. Kept files now add the folders resolved from both places. (#134)
+
 ## 0.7.0 (2026-12-06)
 
 ### added
