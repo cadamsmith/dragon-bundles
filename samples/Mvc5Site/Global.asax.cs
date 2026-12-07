@@ -35,7 +35,12 @@ namespace Mvc5Site
                 // A BundleConfig {version} token (#106): every dragon-x.y.z.js, but not the vsdoc, intellisense or
                 // dragon-ui files next to them. ASP.NET Core must serve the same files in the same order.
                 .AddScriptBundle("~/bundles/dragon", "~/Scripts/dragon-{version}.js")
-                .AddStyleBundle("~/Content/theme", "~/Content/css/theme-{version}.css");
+                .AddStyleBundle("~/Content/theme", "~/Content/css/theme-{version}.css")
+
+                // A file a BundleConfig included without CssRewriteUrlTransform (#123): its url()s are served exactly
+                // as written, as System.Web served them, so from /bundles/ they miss the image. Not rendered on the
+                // page for that reason; the tests and the browser check request it directly.
+                .AddStyleBundle("~/bundles/kept-urls", o => o.RebaseUrls = false, "~/Content/css/layout.css");
         }
     }
 }

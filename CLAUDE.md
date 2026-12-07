@@ -25,7 +25,7 @@ The runtimes have separate implementations: `src/DragonBundles/` contains the AS
 
 ### public api surface — net8.0 / net10.0
 
-Only seven types are public — everything else is `internal`:
+Only eight types are public — everything else is `internal`:
 
 - `IBundleConfigurator` — fluent interface for registering bundles (`AddStyleBundle`, `AddScriptBundle`)
 - `BundlingExtensions` — `IServiceCollection.AddBundling(Action<BundlingOptions>?)` and `IApplicationBuilder.UseBundling(Action<IBundleConfigurator>)`
@@ -37,6 +37,9 @@ Only seven types are public — everything else is `internal`:
   (which also registers `IHttpContextAccessor`, for `PathBase`); the internal implementation is `BundleUrls`. Unknown
   names throw ([ADR 0012](docs/decisions/0012-bundle-urls-service.md)).
 - `BundleReference` — the record it returns (`Url`, `Integrity`; `ToString()` is the URL)
+- `StyleBundleOptions` — per-bundle settings for the `AddStyleBundle(name, configure, files)` overload (a default
+  interface member of `IBundleConfigurator`, so existing implementers still compile): `RebaseUrls` and `KeepUrlsIn`
+  keep CSS `url()`s as written ([ADR 0013](docs/decisions/0013-keep-css-urls.md)). TFM-neutral, also public on net48.
 
 Both tag helpers throw (`BundleElementName.Require`) when `name` is missing or empty: Razor binds the element without
 it and doesn't enforce `required`. At build time the **DB0001** analyzer (`src/DragonBundles.Analyzers`, netstandard2.0,
@@ -63,7 +66,7 @@ BundleConfigurator : IBundleConfigurator
 ```
 
 TFM-neutral helpers, also compiled into net48 (explicit `Compile Include` in the `.csproj`; they stick to APIs .NET
-Framework has): `BundlingOptions`, `BundleAddress` (path names), `BundleTags` (tag markup), `CssUrlRebaser`,
+Framework has): `BundlingOptions`, `StyleBundleOptions`, `BundleAddress` (path names), `BundleTags` (tag markup), `CssUrlRebaser`,
 `ScriptMapMinifier` + `DeferredSourceMap`, `SriHash`.
 
 ### request flow — net8.0 / net10.0
@@ -83,18 +86,19 @@ Every public net48 method is a classic `this` extension method, never a member o
 compiled at runtime by an older C# compiler, and a static extension-block member can't be called on `Html` at all
 ([ADR 0001](docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md)). `PublicApiShapeTests` enforces it.
 
-Three types are public:
+Four types are public:
 
 - `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when each bundle is registered, so set them first). Registers bundles at `~/bundles/css/{name}` / `~/bundles/js/{name}`, or at the name itself when it is a path, with NUglify transforms.
 - `HtmlHelperExtensions` — `@Html.StyleBundle(name)` and `@Html.ScriptBundle(name)`. When optimizations are enabled, hand-builds the bundle tag with `integrity="sha384-..." crossorigin="anonymous" data-bundle="{name}"` (matching the ASP.NET Core tag helpers); when off, falls back to `Styles.Render` / `Scripts.Render` (per-file tags, no SRI).
 - `BundlingOptions` — shared, TFM-neutral minification settings type (also public on net10.0), configured here via `ConfigureBundling`.
+- `StyleBundleOptions` — shared, TFM-neutral per-bundle settings, passed to the `AddStyleBundle(name, configure, files)` overload.
 
 Internal types:
 
 - `ListedOrderOrderer : IBundleOrderer` — pass-through orderer used when `BundlingOptions.PreserveFileOrder` is on, bypassing `BundleCollection.FileSetOrderList` so net48 bundles in the listed order like ASP.NET Core ([ADR 0008](docs/decisions/0008-preserve-file-order.md)). Off by default. Note that System.Web also substitutes `x.min.js` for a listed `x.js` in release mode; that is documented, not changed.
 - `NUglifyStyleTransform : IBundleTransform` — replaces WebGrease's `CssMinify`
 - `NUglifyScriptTransform : IBundleTransform` — replaces WebGrease's `JsMinify`; also generates the JS source map (see below)
-- `RebaseCssUrlTransform : IItemTransform` — per-file CSS `url()` rewriting via the shared `CssUrlRebaser` (replaces System.Web's `CssRewriteUrlTransform`)
+- `RebaseCssUrlTransform : IItemTransform` — per-file CSS `url()` rewriting via the shared `CssUrlRebaser` (replaces System.Web's `CssRewriteUrlTransform`); passes a file through unchanged when its bundle keeps its urls (`StyleBundleOptions`)
 - `SourceMapStore` — static in-memory map of bundle key (plain name, or app-relative path) → generated source-map JSON
 - `SourceMapHandler : IHttpHandler`, with `SourceMapRouteHandler` (shared route `bundles/js/{name}.min.js.map`) and `FixedSourceMapRouteHandler` (one `{path}.map` route per path-named script bundle)
 
@@ -105,7 +109,7 @@ Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
-CSS files are preprocessed by `StyleBundleProvider.TransformFileContent()` before concatenation: relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
+CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
 JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
 
@@ -145,6 +149,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
 - `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix.
+- `KeepCssUrlsTests` — `StyleBundleOptions.RebaseUrls` / `KeepUrlsIn` (#123).
 - `BundleUrlsTests` / `DevelopmentBundleUrlsTests` — `IBundleUrls` under a PathBase: same URL and integrity as the tag
   helper, served bytes, Development builds on demand (#121).
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
@@ -159,7 +164,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `HtmlHelperExtensionsTests` — the default tag shapes, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`.
 - `RebaseCssUrlTransformTests` — bundle-relative CSS urls.
 - `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
-- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
+- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing and kept urls, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
 
 net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
 precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and

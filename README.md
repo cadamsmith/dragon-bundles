@@ -93,6 +93,11 @@ Two System.Web behaviours can make the same registration serve different bytes o
   BundleTable.Bundles.ConfigureBundling(o => o.PreserveFileOrder = true);   // before registering bundles
   ```
 
+- **CSS `url()`s.** DragonBundles rewrites relative `url()`s so they point where they did from the source file.
+  System.Web only did that for files included with `CssRewriteUrlTransform`. To keep a file's `url()`s as System.Web
+  served them, register it with `o => o.RebaseUrls = false` or `o.KeepUrlsIn.Add(file)` (see
+  [asp.net core usage](https://github.com/cadamsmith/dragon-bundles#usage-1)).
+
 - **`.min` files.** In release mode, a listed `lib.js` with a `lib.min.js` next to it is served from `lib.min.js` on
   classic ASP.NET. ASP.NET Core serves the file you list, so list `lib.min.js` explicitly if that's what was served.
 
@@ -122,7 +127,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 | ASI-safe JS concatenation | ✓ | ✓ |
 | Bundles served at legacy paths (`~/bundles/jquery`) | ✓ | ✓ |
 | Works under a virtual directory / `UsePathBase` | ✓ | ✓ |
-| CSS relative `url()` rebasing | ✓ | ✓ |
+| CSS relative `url()` rebasing | ✓ (opt out per bundle or file) | ✓ (opt out per bundle or file) |
 | Hot reload on source change | ✓ (System.Web cache invalidation) | ✓ (file watcher, non-Development) |
 | Glob patterns in file lists | System.Web native wildcards | ✓ recursive (`**`) |
 | Bundle in the listed file order | opt-in (`PreserveFileOrder`) | always |
@@ -244,6 +249,19 @@ or one from before a rebuild) is sent `no-cache`, so a cache never keeps stale b
 finish being written, and a page always gets a URL and integrity hash from the same build.
 
 Relative `url()` references in CSS files are rewritten relative to the bundle's URL before minification, so stylesheets from different directories compose correctly, including when the app runs under a virtual directory or `UsePathBase`. The tag helpers also prefix the request's `PathBase`.
+
+To serve a stylesheet's `url()`s exactly as written instead, as System.Web did for a file included without
+`CssRewriteUrlTransform`, set it per bundle or per file (same API on classic ASP.NET):
+
+```csharp
+bundles
+    .AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, "~/Content/bootstrap.css", "~/Content/site.css")
+    .AddStyleBundle("~/Content/vendor", o => o.KeepUrlsIn.Add("~/Content/legacy.css"),
+        "~/Content/legacy.css", "~/Content/font-awesome.css");   // only legacy.css is kept as written
+```
+
+A kept `url()` resolves against the bundle's URL, so it reaches a different file in Development, where each
+stylesheet is served from its own URL.
 
 ### bundle URLs in code
 

@@ -6,11 +6,32 @@ sealed class StyleBundleProvider(IWebHostEnvironment env, BundlingOptions option
     protected override string Extension => "css";
     protected override StyleBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 
+    /// <summary>Registers a style bundle with its own <see cref="StyleBundleOptions"/>.</summary>
+    public void Add(string name, StyleBundleOptions bundleOptions, params string[] files)
+    {
+        Func<string, bool> rebases = bundleOptions.RebasesUrlsIn();
+        Add(name, files, (key, sources) =>
+        {
+            // A KeepUrlsIn entry that names none of the bundle's files is a typo: fail at startup, not by rebasing.
+            foreach (string kept in bundleOptions.KeepUrlsIn)
+            {
+                if (!sources.Any(s => string.Equals(s, BundleAddress.ToRootRelative(kept), StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new ArgumentException(
+                        $"Bundle '{name}': KeepUrlsIn lists '{kept}', which is not one of its source files ({string.Join(", ", sources)}).",
+                        nameof(bundleOptions));
+                }
+            }
+
+            return new StyleBundle(key, sources, rebases);
+        });
+    }
+
     protected override (string Content, string SourceMap) BuildContent(StyleBundle bundle)
     {
         string content = string.Join(ConcatenationToken, bundle.SourceFiles.Select(f =>
         {
-            string source = ReadSourceFile(bundle.Name, f);
+            string source = Rebase(bundle, f, ReadSourceFile(bundle.Name, f));
             return f.EndsWith(".min.css", StringComparison.OrdinalIgnoreCase)
                 ? source
                 : Uglify.Css(source, options.StyleSettings).Code;
@@ -19,7 +40,7 @@ sealed class StyleBundleProvider(IWebHostEnvironment env, BundlingOptions option
     }
 
     // Relative url()s are rewritten relative to the bundle's URL (shared with net48), so they resolve under any
-    // PathBase (#92, ADR 0007).
-    protected override string TransformFileContent(string content, string sourceUrl, string bundleUrl) =>
-        CssUrlRebaser.Rebase(content, sourceUrl, bundleUrl);
+    // PathBase (#92, ADR 0007), unless the bundle keeps that file's urls as written (#123, ADR 0013).
+    string Rebase(StyleBundle bundle, string sourceUrl, string content) =>
+        bundle.RebasesUrlsIn(sourceUrl) ? CssUrlRebaser.Rebase(content, sourceUrl, BaseUrl(bundle.Name)) : content;
 }

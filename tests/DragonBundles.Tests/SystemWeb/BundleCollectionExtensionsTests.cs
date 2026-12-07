@@ -32,6 +32,20 @@ public class BundleCollectionExtensionsTests
         Assert.IsType<NUglifyStyleTransform>(bundle.Transforms[0]);
     }
 
+    // #123: the options overload registers the same bundle, with the per-file decision in its item transform.
+    [Fact]
+    public void AddStyleBundle_WithOptions_RegistersTheBundle_AndAppliesThem()
+    {
+        BundleCollection bundles = MakeBundles();
+
+        BundleCollection result = bundles.AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, "~/Content/site.css");
+
+        Assert.Same(bundles, result);
+        Bundle bundle = bundles.GetBundleFor("~/Content/css");
+        Assert.IsType<StyleBundle>(bundle);
+        Assert.IsType<NUglifyStyleTransform>(Assert.Single(bundle.Transforms));
+    }
+
     [Fact]
     public void AddStyleBundle_RegistersStyleBundleType()
     {

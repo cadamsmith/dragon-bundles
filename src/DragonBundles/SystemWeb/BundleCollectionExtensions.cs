@@ -40,15 +40,31 @@ public static class BundleCollectionExtensions
     /// that path (the URL a <c>BundleConfig</c> used).
     /// </param>
     /// <param name="files">Source file virtual paths (e.g. <c>~/Content/site.css</c>).</param>
-    public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name, params string[] files)
+    public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name, params string[] files) =>
+        AddStyleBundle(bundles, name, _ => { }, files);
+
+    /// <summary>Registers a CSS bundle with settings of its own, such as keeping its <c>url()</c>s as written.</summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="name">Bundle name or path, as for the other overload.</param>
+    /// <param name="configure">Sets the bundle's <see cref="StyleBundleOptions"/>.</param>
+    /// <param name="files">Source file virtual paths (e.g. <c>~/Content/site.css</c>).</param>
+    public static BundleCollection AddStyleBundle(this BundleCollection bundles, string name,
+        Action<StyleBundleOptions> configure, params string[] files)
     {
+        StyleBundleOptions bundleOptions = new();
+        configure(bundleOptions);
+
         StyleBundle bundle = new(Register(name, css: true));
         ApplyOrdering(bundle, _optionsTable.GetOrCreateValue(bundles));
         bundle.Transforms.Clear();
         bundle.Transforms.Add(new NUglifyStyleTransform(_optionsTable.GetOrCreateValue(bundles).StyleSettings));
+
+        // One transform for every file: it decides per file, including each file a wildcard or {version} matched
+        // (ADR 0013). System.Web resolves those lazily, so KeepUrlsIn can't be checked against them here.
+        RebaseCssUrlTransform rebase = new(bundle.Path, bundleOptions.RebasesUrlsIn());
         foreach (string file in files)
         {
-            bundle.Include(file, new RebaseCssUrlTransform(bundle.Path));
+            bundle.Include(file, rebase);
         }
 
         bundles.Add(bundle);

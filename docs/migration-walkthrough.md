@@ -85,6 +85,12 @@ The bundle *bytes* differ, for two reasons. NUglify replaces WebGrease as the mi
 relative CSS `url()`s relative to the bundle, which a legacy `BundleConfig` may not have done (or did with
 `CssRewriteUrlTransform`, which breaks under a virtual directory). Check that images and fonts still load. The files and their order are the same.
 
+To serve a stylesheet exactly as before instead, keep its `url()`s as written: for a bundle that never used
+`CssRewriteUrlTransform`, `bundles.AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, ...)`; for single files
+in a mixed bundle, `o => o.KeepUrlsIn.Add("~/Content/site.css")`. The same call works on ASP.NET Core in step 6
+([ADR 0013](decisions/0013-keep-css-urls.md)). A kept `url()` resolves against the bundle's URL in production and
+against the file's own URL in debug mode, as it did on System.Web.
+
 This is a good place to stop for a while: the legacy app now runs on the same bundle definitions it will have on
 ASP.NET Core, and it can minify modern CSS/JS that WebGrease rejected.
 
