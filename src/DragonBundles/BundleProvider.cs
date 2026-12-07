@@ -170,14 +170,38 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     public (string Url, string Integrity) GetTag(string name)
     {
         string key = Key(name);
+        return _bundles.TryGetValue(key, out T? bundle) ? Tag(key, bundle.Build) : (BaseUrl(key), string.Empty);
+    }
+
+    /// <summary>
+    /// For <see cref="IBundleUrls"/>: the URL and integrity of a registered bundle, from one build, or
+    /// <see langword="null"/> if no bundle has that name. Production reads the published build, as <see cref="GetTag"/>
+    /// does. Development has none, so it builds the bundle now, the same build <see cref="GetFileInfo"/> serves
+    /// (ADR 0012).
+    /// </summary>
+    public (string Url, string Integrity)? FindTag(string name)
+    {
+        string key = Key(name);
+        return _bundles.TryGetValue(key, out T? bundle) ? Tag(key, CurrentBuild(bundle)) : null;
+    }
+
+    (string Url, string Integrity) Tag(string key, BundleBuild build)
+    {
         string baseUrl = BaseUrl(key);
-        if (!_bundles.TryGetValue(key, out T? bundle))
+        return build.Version.Length > 0 ? ($"{baseUrl}?v={build.Version}", build.Integrity) : (baseUrl, string.Empty);
+    }
+
+    // Development publishes nothing (its pages use per-file tags), so a bundle URL requested there, from IBundleUrls,
+    // is built on each request: always current, never cached (ADR 0012).
+    BundleBuild CurrentBuild(T bundle)
+    {
+        if (!_isDevelopment)
         {
-            return (baseUrl, string.Empty);
+            return bundle.Build;
         }
 
-        BundleBuild build = bundle.Build;
-        return build.Version.Length > 0 ? ($"{baseUrl}?v={build.Version}", build.Integrity) : (baseUrl, string.Empty);
+        (string content, string sourceMap) = BuildContent(bundle);
+        return BundleBuild.From(content, sourceMap);
     }
 
     /// <summary>
@@ -280,7 +304,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         }
 
         // One snapshot per request: content, map and timestamp all come from the same build.
-        BundleBuild build = bundle.Build;
+        BundleBuild build = CurrentBuild(bundle);
         if (isMap)
         {
             return build.SourceMap.Length > 0

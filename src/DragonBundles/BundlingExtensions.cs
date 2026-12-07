@@ -17,6 +17,10 @@ public static class BundlingExtensions
         services.AddSingleton(options);
         services.AddSingleton<StyleBundleProvider>();
         services.AddSingleton<ScriptBundleProvider>();
+
+        // IBundleUrls prefixes the current request's PathBase, read through the accessor (ADR 0012).
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IBundleUrls, BundleUrls>();
         return services;
     }
 

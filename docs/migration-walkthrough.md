@@ -119,6 +119,18 @@ order.
 @Html.ScriptBundle("~/bundles/jquery")  →   <script-bundle name="~/bundles/jquery" />
 ```
 
+Calls that only need the URL go through `IBundleUrls` (`@inject DragonBundles.IBundleUrls Bundles`):
+
+```cshtml
+@Scripts.Url("~/bundles/jquery")                               →   @Bundles.Script("~/bundles/jquery")
+@Scripts.RenderFormat("<script src=\"{0}\" defer></script>",
+                      "~/bundles/jquery")                       →   <script src="@Bundles.Script("~/bundles/jquery")" defer></script>
+```
+
+`Bundles.Script(...).Integrity` is the SRI value for the same build, if the custom tag should carry one. In
+Development the service returns the bundle URL; `RenderFormat` repeated the format once per file there
+([ADR 0012](decisions/0012-bundle-urls-service.md)).
+
 A converted tag whose `name` got lost or misspelt fails the build with **DB0001**, naming the view and the element
 ([ADR 0011](decisions/0011-missing-bundle-name-fails.md)).
 

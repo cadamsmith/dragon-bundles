@@ -2,6 +2,16 @@
 
 ## unreleased
 
+### added
+- **`IBundleUrls` on ASP.NET Core**, the replacement for `Scripts.Url`, `Styles.Url` and `RenderFormat`.
+  `@inject DragonBundles.IBundleUrls Bundles`, then `@Bundles.Script("~/bundles/jquery")` writes the URL the tag helper
+  would use: under the request's `PathBase`, with `?v=`. `.Integrity` gives the SRI value of the same build. An unknown
+  name throws. `AddBundling` now registers `IHttpContextAccessor`. (#121, ADR 0012)
+
+### fixed
+- **ASP.NET Core, Development:** a bundle requested by its URL (now possible through `IBundleUrls`) is built on each
+  request. It used to be served empty. (#121)
+
 ### changed
 - **A `<script-bundle>` or `<style-bundle>` without a `name` fails.** Razor compiled it silently (it doesn't enforce
   `required` on tag helper properties). Now the build fails with **DB0001**, which names the view and the element,

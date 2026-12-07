@@ -102,7 +102,7 @@ public class StyleBundleProviderTests : IDisposable
     }
 
     [Fact]
-    public void Add_InDevelopment_DoesNotMinify()
+    public void InDevelopment_TheBundleUrl_IsBuiltWhenRequested()
     {
         WriteCssFile("/css/site.css", "body { color: red; }");
         StyleBundleProvider provider = MakeProvider(Environments.Development);
@@ -112,7 +112,7 @@ public class StyleBundleProviderTests : IDisposable
         IFileInfo fileInfo = provider.GetFileInfo("/bundles/css/site.min.css");
         using Stream stream = fileInfo.CreateReadStream();
         string content = new StreamReader(stream).ReadToEnd();
-        Assert.Empty(content);
+        Assert.Equal("body{color:#f00}", content);
     }
 
     [Fact]
