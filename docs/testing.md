@@ -7,6 +7,7 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 | Layer | Where | Runs on | Catches |
 |---|---|---|---|
 | Unit tests, ASP.NET Core | `tests/DragonBundles.Tests/*.cs` | net8.0, net10.0 (any OS) | provider, tag helper and minifier logic |
+| Razor build, ASP.NET Core | `MissingBundleNameAnalyzerTests` (`dotnet build` of a throwaway Razor project) | net8.0, net10.0 | the DB0001 analyzer against what the installed SDK's Razor generator really emits |
 | End-to-end HTTP, ASP.NET Core | `BundlingIntegrationTests` (`TestServer`) | net8.0, net10.0 | URLs, content types, served bytes |
 | Unit tests, classic ASP.NET | `tests/DragonBundles.Tests/SystemWeb/` | net48 (Windows) | transforms, registration, source-map handler, tag format |
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |

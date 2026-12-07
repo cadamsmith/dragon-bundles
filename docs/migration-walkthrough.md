@@ -119,6 +119,9 @@ order.
 @Html.ScriptBundle("~/bundles/jquery")  →   <script-bundle name="~/bundles/jquery" />
 ```
 
+A converted tag whose `name` got lost or misspelt fails the build with **DB0001**, naming the view and the element
+([ADR 0011](decisions/0011-missing-bundle-name-fails.md)).
+
 The bundles are served at the same URLs (`/Content/css?v=...`, `/bundles/jquery?v=...`). Source maps sit next to
 them (`/bundles/jquery.map`), and everything works under a virtual directory or `UsePathBase`
 ([ADR 0007](decisions/0007-pathbase-and-bundle-relative-css-urls.md)).

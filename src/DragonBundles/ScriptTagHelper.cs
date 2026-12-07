@@ -8,8 +8,12 @@ namespace DragonBundles;
 public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironment env) : TagHelper
 {
     /// <summary>The bundle name, as registered via <see cref="IBundleConfigurator.AddScriptBundle"/>.</summary>
+    /// <remarks>
+    /// Razor doesn't require it (#120): an element without it fails to build with DB0001 when the view is compiled
+    /// at build time, and <see cref="Process"/> throws when it renders.
+    /// </remarks>
     [HtmlAttributeName("name")]
-    public required string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>The current view context, supplied by Razor. Used to prefix the request's <c>PathBase</c>.</summary>
     [ViewContext]
@@ -21,6 +25,7 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
     {
         ScriptBundleProvider provider = services.GetRequiredService<ScriptBundleProvider>();
         BundlingOptions options = services.GetService<BundlingOptions>() ?? new();
+        string name = BundleElementName.Require(Name, "script-bundle", "AddScriptBundle", ViewContext, output);
         output.TagName = null;
         output.SuppressOutput();
 
@@ -30,16 +35,16 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
 
         if (env.IsEnvironment(Environments.Development))
         {
-            foreach (string url in provider.GetSourceUrls(Name))
+            foreach (string url in provider.GetSourceUrls(name))
             {
-                output.Content.AppendHtml(BundleTags.Script(pathBase + url, string.Empty, Name, options));
+                output.Content.AppendHtml(BundleTags.Script(pathBase + url, string.Empty, name, options));
             }
         }
         else
         {
             // URL (?v=) and integrity from one build, so they can never disagree across a rebuild.
-            (string url, string integrity) = provider.GetTag(Name);
-            output.Content.AppendHtml($"{BundleTags.Script(pathBase + url, integrity, Name, options)}\n");
+            (string url, string integrity) = provider.GetTag(name);
+            output.Content.AppendHtml($"{BundleTags.Script(pathBase + url, integrity, name, options)}\n");
         }
     }
 }

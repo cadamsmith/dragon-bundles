@@ -1,5 +1,14 @@
 # changelog
 
+## unreleased
+
+### changed
+- **A `<script-bundle>` or `<style-bundle>` without a `name` fails.** Razor compiled it silently (it doesn't enforce
+  `required` on tag helper properties). Now the build fails with **DB0001**, which names the view and the element,
+  from an analyzer that ships in the package. A view compiled at runtime instead throws `InvalidOperationException`
+  on render, with the same details. `ScriptTagHelper.Name` and `StyleTagHelper.Name` are `string?` and no longer
+  `required`. (#120, ADR 0011)
+
 ## 0.6.0 (2026-12-05)
 
 ### added

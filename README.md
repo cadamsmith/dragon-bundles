@@ -215,6 +215,9 @@ In `_ViewImports.cshtml`:
 </body>
 ```
 
+`name` is required. An element without it fails the build with **DB0001**, which names the view and the element; a
+view compiled at runtime throws when it renders instead.
+
 In **Development**, each source file gets its own tag:
 
 ```html
