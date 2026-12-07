@@ -179,4 +179,15 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Equal(200, bundle.Status);
         Assert.Contains(".dragon-theme", bundle.Text);
     }
+
+    // #123: a style bundle registered with RebaseUrls = false serves url()s exactly as written, as System.Web served a
+    // file included without CssRewriteUrlTransform. Rebased, this one would read url(../Content/img/dragon.svg).
+    [Fact]
+    public void StyleBundle_WithRebaseUrlsOff_ServesUrlsAsWritten()
+    {
+        HostResponse bundle = site.Host.Get("/bundles/kept-urls");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.Contains("url(../img/dragon.svg)", bundle.Text);
+    }
 }

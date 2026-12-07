@@ -30,7 +30,10 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
     /// <summary>How long a source file must go unchanged before a rebuild reads it. Internal so tests can shorten it.</summary>
     internal TimeSpan RebuildDelay { get; set; } = TimeSpan.FromMilliseconds(100);
 
-    public void Add(string name, params string[] files)
+    public void Add(string name, params string[] files) => Add(name, files, Create);
+
+    /// <summary>Registers a bundle that <paramref name="create"/> makes from its key and resolved source URLs.</summary>
+    protected void Add(string name, string[] files, Func<string, List<string>, T> create)
     {
         string key = Key(name);
         if (BundleAddress.IsPath(name))
@@ -38,7 +41,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             BundleAddress.Validate(name);
         }
 
-        T bundle = Create(key, ResolveSourceUrls(key, files));
+        T bundle = create(key, ResolveSourceUrls(key, files));
 
         if (!_isDevelopment)
         {
@@ -232,9 +235,6 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
         }
     }
 
-    /// <summary>Rewrites one source file before bundling. <paramref name="bundleUrl"/> is where the bundle is served (no <c>?v=</c>).</summary>
-    protected virtual string TransformFileContent(string content, string sourceUrl, string bundleUrl) => content;
-
     protected string ReadSourceFile(string bundleName, string sourceUrl)
     {
         string path = SourcePath(sourceUrl);
@@ -243,7 +243,7 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, string bundleDirectory
             throw new FileNotFoundException(
                 $"Bundle '{bundleName}': source file '{sourceUrl}' not found.", path);
         }
-        return TransformFileContent(File.ReadAllText(path), sourceUrl, BaseUrl(bundleName));
+        return File.ReadAllText(path);
     }
 
     protected string ReadSourceFiles(Bundle bundle) =>

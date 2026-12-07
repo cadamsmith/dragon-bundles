@@ -18,6 +18,7 @@ public class PublicApiShapeTests
     static readonly Func<BundleCollection, BundleCollection> _register = bundles => bundles
         .ConfigureBundling(_ => { })
         .AddStyleBundle("site", "~/Content/site.css")
+        .AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, "~/Content/site.css")
         .AddScriptBundle("app", "~/Scripts/app.js");
 
     [Fact]
@@ -36,11 +37,15 @@ public class PublicApiShapeTests
     [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.AddScriptBundle), typeof(BundleCollection))]
     public void PublicMethodIsAClassicExtensionMethod(Type type, string name, Type receiver)
     {
-        MethodInfo method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static)!;
+        // Every overload (AddStyleBundle has two since #123).
+        MethodInfo[] overloads = [.. type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == name)];
 
-        Assert.NotNull(method);
-        Assert.True(method.IsDefined(typeof(ExtensionAttribute), inherit: false), $"{name} must be a `this` extension method.");
-        Assert.Equal(receiver, method.GetParameters()[0].ParameterType);
+        Assert.NotEmpty(overloads);
+        Assert.All(overloads, method =>
+        {
+            Assert.True(method.IsDefined(typeof(ExtensionAttribute), inherit: false), $"{name} must be a `this` extension method.");
+            Assert.Equal(receiver, method.GetParameters()[0].ParameterType);
+        });
     }
 
     [Theory]

@@ -7,7 +7,7 @@ namespace DragonBundles;
 [HtmlTargetElement("style-bundle", TagStructure = TagStructure.NormalOrSelfClosing)]
 public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironment env) : TagHelper
 {
-    /// <summary>The bundle name, as registered via <see cref="IBundleConfigurator.AddStyleBundle"/>.</summary>
+    /// <summary>The bundle name, as registered via <see cref="IBundleConfigurator.AddStyleBundle(string, string[])"/>.</summary>
     /// <remarks>
     /// Razor doesn't require it (#120): an element without it fails to build with DB0001 when the view is compiled
     /// at build time, and <see cref="Process"/> throws when it renders.
