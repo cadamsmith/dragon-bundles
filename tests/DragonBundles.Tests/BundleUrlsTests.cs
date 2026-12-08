@@ -132,6 +132,17 @@ public class BundleUrlsTests(ProductionBundleUrlsFixture fixture) : IClassFixtur
         Assert.Throws<InvalidOperationException>(() => urls.Style("app"));
     }
 
+    // #124: the files a migrated bundle is built from, to compare with ResolvedFiles on the classic ASP.NET app.
+    [Fact]
+    public void Files_AreTheSourcesAppRelative()
+    {
+        IBundleUrls urls = fixture.Services.GetRequiredService<IBundleUrls>();
+
+        Assert.Equal(["~/js/a.js"], urls.Script("app").Files);
+        Assert.Equal(["~/js/a.js"], urls.Script("~/bundles/site").Files);
+        Assert.Equal(["~/css/a.css"], urls.Style("~/Content/css").Files);
+    }
+
     [Fact]
     public void OutsideARequest_ThereIsNoPathBase() =>
         Assert.Matches("^/bundles/js/app\\.min\\.js\\?v=", fixture.Services.GetRequiredService<IBundleUrls>().Script("app").Url);

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Web;
 using System.Web.Hosting;
 using System.Web.Optimization;
+using DragonBundles;
 
 namespace Mvc5Site.Testing
 {
@@ -84,6 +85,24 @@ namespace Mvc5Site.Testing
             foreach (string key in keys)
             {
                 HttpRuntime.Cache.Remove(key);
+            }
+        }
+
+        /// <summary>
+        /// <c>BundleTable.Bundles.ResolvedFiles(name)</c>, called as during a request (#124). Call after the first
+        /// request, once the bundles are registered.
+        /// </summary>
+        public string[] ResolvedFiles(string name)
+        {
+            HttpContext previous = HttpContext.Current;
+            HttpContext.Current = new HttpContext(new SimpleWorkerRequest(string.Empty, string.Empty, TextWriter.Null));
+            try
+            {
+                return BundleTable.Bundles.ResolvedFiles(name).ToArray();
+            }
+            finally
+            {
+                HttpContext.Current = previous;
             }
         }
 

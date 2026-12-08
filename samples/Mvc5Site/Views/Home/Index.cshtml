@@ -15,5 +15,7 @@
     @Html.ScriptBundle("app")
     @Html.ScriptBundle("~/bundles/legacy")
     @Html.ScriptBundle("~/bundles/dragon")
+    @* The files each shared bundle is built from, for eng/e2e/check.mjs (#124). *@
+    <script type="application/json" id="bundle-files">@Mvc5Site.BundleFiles.Json()</script>
 </body>
 </html>

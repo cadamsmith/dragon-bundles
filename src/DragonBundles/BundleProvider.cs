@@ -191,6 +191,13 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
         return _bundles.TryGetValue(key, out T? bundle) ? Tag(key, CurrentBuild(bundle)) : null;
     }
 
+    /// <summary>The bundle's resolved source files, app-relative (<c>~/Scripts/app.js</c>), in order; null for an unknown
+    /// name. Resolved once, at registration, so every build reads the same list.</summary>
+    public IReadOnlyList<string>? FindFiles(string name) =>
+        _bundles.TryGetValue(Key(name), out T? bundle)
+            ? [.. bundle.SourceFiles.Select(url => "~/" + url.TrimStart('/'))]
+            : null;
+
     (string Url, string Integrity) Tag(string key, BundleBuild build)
     {
         string baseUrl = BaseUrl(key);

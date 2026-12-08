@@ -30,17 +30,28 @@ public interface IBundleUrls
 /// </param>
 public sealed record BundleReference(string Url, string Integrity)
 {
+    /// <summary>
+    /// The source files the bundle is built from, in the order they are bundled, app-relative as in a
+    /// <c>BundleConfig</c> (<c>~/Scripts/app.js</c>): wildcards and <c>{version}</c> tokens resolved. Compare it with
+    /// <c>BundleTable.Bundles.ResolvedFiles(name)</c> on the classic ASP.NET app to check a migrated bundle serves the
+    /// same files in the same order (#124).
+    /// </summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
     /// <summary>The URL, so <c>@Bundles.Script("~/bundles/jquery")</c> writes it, as <c>@Scripts.Url(...)</c> did.</summary>
     public override string ToString() => Url;
 }
 
 sealed class BundleUrls(ScriptBundleProvider scripts, StyleBundleProvider styles, IHttpContextAccessor http) : IBundleUrls
 {
-    public BundleReference Script(string name) => Resolve(scripts.FindTag(name), name, "script", "AddScriptBundle");
+    public BundleReference Script(string name) =>
+        Resolve(scripts.FindTag(name), scripts.FindFiles(name), name, "script", "AddScriptBundle");
 
-    public BundleReference Style(string name) => Resolve(styles.FindTag(name), name, "style", "AddStyleBundle");
+    public BundleReference Style(string name) =>
+        Resolve(styles.FindTag(name), styles.FindFiles(name), name, "style", "AddStyleBundle");
 
-    BundleReference Resolve((string Url, string Integrity)? tag, string name, string kind, string registerMethod)
+    BundleReference Resolve(
+        (string Url, string Integrity)? tag, IReadOnlyList<string>? files, string name, string kind, string registerMethod)
     {
         if (tag is not (string url, string integrity))
         {
@@ -50,6 +61,6 @@ sealed class BundleUrls(ScriptBundleProvider scripts, StyleBundleProvider styles
 
         // Outside a request (a background job, a test), there is no PathBase to add.
         string pathBase = http.HttpContext?.Request.PathBase.Value ?? string.Empty;
-        return new BundleReference(pathBase + url, integrity);
+        return new BundleReference(pathBase + url, integrity) { Files = files ?? [] };
     }
 }

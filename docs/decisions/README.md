@@ -24,3 +24,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0014](0014-bundle-source-root.md) | ASP.NET Core can read bundle sources from outside `wwwroot` (`SourceRoot`), serving only the folders bundles need |
 | [0015](0015-build-on-the-dotnet-11-sdk.md) | Build on the .NET 11 SDK and SourceLink 11; targets stay `net8.0;net10.0;net48` |
 | [0016](0016-net48-bundle-responses-are-not-cached-by-the-server.md) | net48 bundle responses are never cached by the server, and revalidated without `?v=` |
+| [0017](0017-resolved-bundle-files.md) | Each bundle's resolved source files are an API on both targets (`BundleReference.Files`, `ResolvedFiles`), not an endpoint |

@@ -1,3 +1,4 @@
+using System.Web;
 using System.Web.Optimization;
 using System.Web.Routing;
 using NUglify.Css;
@@ -17,6 +18,36 @@ public class BundleCollectionExtensionsTests
         bundles.AddStyleBundle("css", "~/Content/site.css");
 
         Assert.NotNull(bundles.GetBundleFor("~/bundles/css/css"));
+    }
+
+    // #124: what the live host can't show. LiveSiteTests checks the lists System.Web resolves.
+    [Fact]
+    public void ResolvedFiles_OutsideARequest_Throws()
+    {
+        BundleCollection bundles = MakeBundles().AddScriptBundle("app", "~/Scripts/app.js");
+
+        Assert.Throws<InvalidOperationException>(() => bundles.ResolvedFiles("app"));
+    }
+
+    [Theory]
+    [InlineData("site", "names a style and a script bundle")]
+    [InlineData("nope", "No bundle named 'nope'")]
+    public void ResolvedFiles_ForANameItCantPick_Throws(string name, string message)
+    {
+        BundleCollection bundles = MakeBundles()
+            .AddStyleBundle("site", "~/Content/site.css")
+            .AddScriptBundle("site", "~/Scripts/site.js");
+        HttpContext? previous = HttpContext.Current;
+        HttpContext.Current = new HttpContext(new HttpRequest("", "http://localhost/", ""), new HttpResponse(TextWriter.Null));
+        try
+        {
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => bundles.ResolvedFiles(name));
+            Assert.Contains(message, ex.Message);
+        }
+        finally
+        {
+            HttpContext.Current = previous;
+        }
     }
 
     [Fact]

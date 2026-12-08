@@ -150,6 +150,21 @@ public class ScriptBundleProviderTests : IDisposable
         Assert.Contains("x=1", content);
     }
 
+    // #124: FindFiles lists what the bundle reads, after {version} and wildcards, in order, app-relative.
+    [Fact]
+    public void FindFiles_ListsTheResolvedSources_InBundleOrder()
+    {
+        WriteJsFile("/Scripts/jquery-3.7.1.js", "var a = 1;");
+        WriteJsFile("/Scripts/app/b.js", "var b = 1;");
+        WriteJsFile("/Scripts/app/a.js", "var c = 1;");
+        ScriptBundleProvider provider = MakeProvider(Environments.Production);
+
+        provider.Add("~/bundles/app", "~/Scripts/jquery-{version}.js", "/Scripts/app/*.js");
+
+        Assert.Equal(["~/Scripts/jquery-3.7.1.js", "~/Scripts/app/a.js", "~/Scripts/app/b.js"], provider.FindFiles("~/bundles/app"));
+        Assert.Null(provider.FindFiles("nope"));
+    }
+
     // #106: BundleConfig's {version} token, resolved as System.Web resolves it (ADR 0009).
     [Fact]
     public void Add_WithVersionToken_MatchesVersionedFiles()

@@ -20,6 +20,7 @@ public class PublicApiShapeTests
         .AddStyleBundle("site", "~/Content/site.css")
         .AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, "~/Content/site.css")
         .AddScriptBundle("app", "~/Scripts/app.js");
+    static readonly Func<BundleCollection, IReadOnlyList<string>> _files = bundles => bundles.ResolvedFiles("app");
 
     [Fact]
     public void HelpersAreCallableOnAnInstance()
@@ -27,6 +28,7 @@ public class PublicApiShapeTests
         Assert.NotNull(_style);
         Assert.NotNull(_script);
         Assert.NotNull(_register);
+        Assert.NotNull(_files);
     }
 
     [Theory]
@@ -35,6 +37,7 @@ public class PublicApiShapeTests
     [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.ConfigureBundling), typeof(BundleCollection))]
     [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.AddStyleBundle), typeof(BundleCollection))]
     [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.AddScriptBundle), typeof(BundleCollection))]
+    [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.ResolvedFiles), typeof(BundleCollection))]
     public void PublicMethodIsAClassicExtensionMethod(Type type, string name, Type receiver)
     {
         // Every overload (AddStyleBundle has two since #123).

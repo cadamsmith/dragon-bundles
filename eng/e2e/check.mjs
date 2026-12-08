@@ -15,10 +15,12 @@
 //   - paths listed in a target's "forbidden" (files under a SourceRoot no bundle needs) are 404s.
 //   - ~/bundles/kept-urls (RebaseUrls = false) serves its url() exactly as written, the same bytes on every target.
 //   - every bundle and source map states charset=utf-8 (#141);
+//   - the page lists the files each shared bundle is built from (#124: IBundleUrls' Files, ResolvedFiles on net48);
 //   - cache-busting (#142): each bundle at its rendered ?v= may be cached for a year; at a stale ?v= or with none, and
 //     its source map, must be revalidated.
 // Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base),
-// ~/bundles/dragon ran the same files in the same order, and every bundle and map has the same Content-Type.
+// ~/bundles/dragon ran the same files in the same order, every bundle and map has the same Content-Type, and every
+// shared bundle is built from the same files in the same order.
 // Last, on targets with a "touch" file (the source of ~/Content/theme that target reads, absolute or relative to the
 // repo root; targets may share one):
 // a rule is appended to each file, and every such target must render a new ?v= and integrity for ~/Content/theme alone,
@@ -40,6 +42,7 @@ const failures = [];
 const fail = (target, message) => failures.push(`[${target.name}] ${message}`);
 const bundlePaths = {};
 const dragonVersions = {};
+const bundleFiles = {};
 const keptCss = {};
 const renderedTags = {};
 const contentTypes = {};
@@ -191,6 +194,19 @@ try {
     if (versions.wrong !== undefined) fail(target, `a file dragon-{version}.js must not match ran: ${versions.wrong}`);
     dragonVersions[target.name] = JSON.stringify(versions.loaded);
 
+    // The files each shared bundle is built from, as the page lists them (#124).
+    const files = await page.evaluate(() => document.getElementById('bundle-files')?.textContent);
+    try {
+      bundleFiles[target.name] = JSON.parse(files ?? 'null') ?? {};
+      if (Object.keys(bundleFiles[target.name]).length === 0) fail(target, 'the page lists no bundle files');
+      for (const [bundle, list] of Object.entries(bundleFiles[target.name])) {
+        if (!Array.isArray(list) || list.length === 0) fail(target, `${bundle}: no files listed`);
+      }
+    } catch (e) {
+      bundleFiles[target.name] = {};
+      fail(target, `the page's bundle files aren't JSON: ${e.message}`);
+    }
+
     // CSS applied: base.css sets body margin 0; layout.css gives h1 a background image via a rebased url().
     const style = await page.evaluate(() => ({
       margin: getComputedStyle(document.body).margin,
@@ -341,6 +357,13 @@ for (const name of names.slice(1)) {
   for (const [what, type] of Object.entries(contentTypes[names[0]])) {
     const other = contentTypes[name][what];
     if (other !== undefined && other !== type) failures.push(`${what}: Content-Type ${type} on ${names[0]} but ${other} on ${name}`);
+  }
+  // Same files, same order, for every bundle both register.
+  for (const [bundle, list] of Object.entries(bundleFiles[names[0]] ?? {})) {
+    const other = bundleFiles[name]?.[bundle];
+    if (JSON.stringify(other) !== JSON.stringify(list)) {
+      failures.push(`${bundle}: built from ${JSON.stringify(list)} on ${names[0]} but ${JSON.stringify(other)} on ${name}`);
+    }
   }
   // Same files, same order, for the same {version} registration.
   if (dragonVersions[name] !== dragonVersions[names[0]]) {
