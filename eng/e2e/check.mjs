@@ -147,7 +147,12 @@ const byName = tags => Object.fromEntries(tags.map(tag => [tag.name, tag]));
 
 const browser = await chromium.launch();
 const api = await request.newContext();
+let chromiumUserAgent;
 try {
+  const probe = await browser.newPage();
+  chromiumUserAgent = await probe.evaluate(() => navigator.userAgent);
+  await probe.close();
+
   for (const target of targets) {
     const page = await checkedPage(target);
     const images = [];
@@ -272,6 +277,22 @@ try {
         const body = await fresh.body();
         if (!body.toString().includes('dragon-e2e-touch')) fail(target, `${touchedBundle}: the new URL doesn't serve the change`);
         if (sri(body) !== changed.integrity) fail(target, `${touchedBundle}: the new integrity doesn't match the bytes served`);
+        // The browser must get the bytes the integrity names, whatever it sends. System.Web varies bundle responses by
+        // User-Agent, so ask as Chromium does too, and say which build each request got.
+        const probes = [
+          ['as Chromium', { 'user-agent': chromiumUserAgent, accept: 'text/css,*/*;q=0.1', 'accept-encoding': 'gzip, deflate, br, zstd' }],
+          ['with Chromium\'s User-Agent alone', { 'user-agent': chromiumUserAgent }],
+          ['with another User-Agent', { 'user-agent': 'dragon-e2e' }],
+        ];
+        for (const [label, headers] of probes) {
+          const probed = await api.get(changed.url, { headers });
+          const hash = sri(await probed.body());
+          const build = hash === changed.integrity ? 'the new build'
+            : hash === before[touchedBundle].integrity ? 'the OLD build' : `neither build (${hash})`;
+          console.log(`[${target.name}] ${touchedBundle} at its new ?v= ${label}: ${build}; ${describeCaching(probed.headers())}, ` +
+            `Vary ${JSON.stringify(probed.headers().vary ?? null)}, Age ${JSON.stringify(probed.headers().age ?? null)}`);
+          if (hash !== changed.integrity) fail(target, `${touchedBundle}: the new ?v= ${label} serves ${build}, not the bytes its integrity names`);
+        }
         expectRevalidated(target, `${touchedBundle} at its old ?v=`,
           await api.get(before[touchedBundle].url));
         console.log(`[${target.name}] ${touchedBundle} moved to ${new URL(changed.url).search} after a source change`);
