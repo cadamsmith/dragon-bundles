@@ -360,6 +360,25 @@ public class ScriptBundleProviderTests : IDisposable
         Assert.EndsWith("//# sourceMappingURL=app.min.js.map", content.TrimEnd());
     }
 
+    // #140: EmitSourceMaps off serves the same minified files, with no comment and no map.
+    [Fact]
+    public void WithoutSourceMaps_TheBundleHasNoCommentAndNoMap()
+    {
+        WriteJsFile("/js/a.js", "function alpha(name) { return 'hello ' + name; }");
+        WriteJsFile("/js/b.js", "function beta(x) { return x * 2; }");
+        ScriptBundleProvider withMaps = MakeProvider(Environments.Production);
+        ScriptBundleProvider withoutMaps = MakeProvider(Environments.Production, new BundlingOptions { EmitSourceMaps = false });
+
+        withMaps.Add("app", "/js/a.js", "/js/b.js");
+        withoutMaps.Add("app", "/js/a.js", "/js/b.js");
+
+        string mapped = ReadFileInfo(withMaps.GetFileInfo("/bundles/js/app.min.js"));
+        string unmapped = ReadFileInfo(withoutMaps.GetFileInfo("/bundles/js/app.min.js"));
+        Assert.DoesNotContain("sourceMappingURL", unmapped);
+        Assert.Equal(mapped[..mapped.LastIndexOf("//# sourceMappingURL=", StringComparison.Ordinal)].TrimEnd(), unmapped);
+        Assert.False(withoutMaps.GetFileInfo("/bundles/js/app.min.js.map").Exists);
+    }
+
     [Fact]
     public void Add_InProduction_ServesValidSourceMap()
     {

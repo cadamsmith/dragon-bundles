@@ -31,6 +31,15 @@ public sealed class BundlingOptions
     public bool EmitDataBundle { get; set; } = true;
 
     /// <summary>
+    /// Whether script bundles get a source map: a <c>//# sourceMappingURL=</c> comment at the end of the bundle, and the
+    /// map served next to it, which lets the browser's dev tools show and fetch the original source files. Default
+    /// <see langword="true"/>. System.Web.Optimization served no maps, so turn this off for a site that shouldn't
+    /// publish its sources. Changing it changes the bundle's bytes, so its <c>?v=</c> and integrity too. On classic
+    /// ASP.NET, applies to bundles registered after it is set.
+    /// </summary>
+    public bool EmitSourceMaps { get; set; } = true;
+
+    /// <summary>
     /// classic ASP.NET only: bundle files in exactly the order they are listed. Default <see langword="false"/>, which
     /// keeps System.Web.Optimization's own ordering (<c>BundleCollection.FileSetOrderList</c> moves files such as
     /// <c>jquery*</c> and <c>reset.css</c> first). ASP.NET Core always uses the listed order, so turning this on makes
