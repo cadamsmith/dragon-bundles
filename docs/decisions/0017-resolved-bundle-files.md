@@ -17,9 +17,11 @@ optimizations on, a `.min.js` it reads in place of a listed file. On ASP.NET Cor
   API from code it adds to the app.
 - **ASP.NET Core:** `BundleReference.Files`, from `IBundleUrls.Script(name)` / `Style(name)` (ADR 0012), an init
   property so the record's constructor and deconstruction are unchanged.
-- **net48:** `BundleCollection.ResolvedFiles(name)`, a classic extension method (ADR 0001). It asks System.Web itself,
-  `Bundle.EnumerateFiles` with a `BundleContext` for the current request, and returns each file's
-  `VirtualFile.VirtualPath`: the file read, not the one listed, so `.min` substitution shows. It needs a request,
+- **net48:** `BundleCollection.ResolvedFiles(name)`, a classic extension method (ADR 0001). It returns the `Files` of
+  the bundle response System.Web has cached, the one its handler serves (built and cached if there is none, as in
+  ADR 0004), as each file's `VirtualFile.VirtualPath`: the file read, not the one listed. `Bundle.EnumerateFiles`
+  looked like the API for this but isn't: it lists the files before System.Web orders them and substitutes `.min`
+  files, which the live-host tests showed. It needs a request,
   because System.Web resolves files through one; outside a request it throws. A plain name registered as both a style
   and a script bundle is ambiguous and throws, naming the two paths to pass instead.
 - **App-relative paths** on both (`~/Scripts/app.js`), as a `BundleConfig` writes them, so lists from apps at

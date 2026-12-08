@@ -51,21 +51,10 @@ public static class HtmlHelperExtensions
 
     // Hashes the post-transform bundle content — the exact bytes the bundle handler serves, including the JS
     // sourceMappingURL comment — so the SRI hash matches what the browser downloads.
-    //
-    // Reads the response System.Web.Optimization has cached (the same one its bundle handler serves) and only
-    // builds and caches one when there is none. Bundle.GenerateBundleResponse alone never consults the cache, so
-    // calling it on every render re-read, re-minified and re-mapped the bundle on every page view (#81,
-    // docs/decisions/0004-net48-sri-from-the-cached-bundle-response.md).
+    // From the cached response the bundle handler serves (ADR 0004).
     static string ComputeIntegrity(Bundle bundle, string virtualPath)
     {
-        BundleContext context = new(new HttpContextWrapper(HttpContext.Current), BundleTable.Bundles, virtualPath);
-        BundleResponse? response = bundle.CacheLookup(context);
-        if (response is null)
-        {
-            response = bundle.GenerateBundleResponse(context);
-            bundle.UpdateCache(context, response);
-        }
-
+        BundleResponse response = CachedBundleResponse.Get(bundle, BundleTable.Bundles, virtualPath, HttpContext.Current);
         return _integrity.GetValue(response, r => SriHash.Compute(r.Content));
     }
 }

@@ -127,10 +127,12 @@ public static class BundleCollectionExtensions
         HttpContext context = HttpContext.Current
             ?? throw new InvalidOperationException("ResolvedFiles resolves files as a request would: call it during one.");
         Bundle bundle = FindBundle(bundles, name);
-        BundleContext bundleContext = new(new HttpContextWrapper(context), bundles, bundle.Path);
 
-        // The file System.Web reads, not the one listed: with .min substitution they differ.
-        return [.. bundle.EnumerateFiles(bundleContext).Select(f => VirtualPathUtility.ToAppRelative(f.VirtualFile.VirtualPath))];
+        // The files of the response the bundle handler serves, the ones its transforms minified. Bundle.EnumerateFiles
+        // is too early: it lists files before System.Web orders them and substitutes .min files. VirtualFile is the file
+        // read, not the one listed.
+        BundleResponse response = CachedBundleResponse.Get(bundle, bundles, bundle.Path, context);
+        return [.. response.Files.Select(f => VirtualPathUtility.ToAppRelative(f.VirtualFile.VirtualPath))];
     }
 
     static Bundle FindBundle(BundleCollection bundles, string name)
