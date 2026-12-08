@@ -20,7 +20,8 @@ sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions optio
                 (BundleAddress.MakeRelative(sourceUrl, bundleDirectory), ReadSourceFile(bundle.Name, sourceUrl)))];
 
         (string content, string? map) =
-            ScriptMapMinifier.Minify(BundleAddress.ScriptFileName(bundle.Name), files, options.ScriptSettings, ConcatenationToken);
+            ScriptMapMinifier.Minify(
+                BundleAddress.ScriptFileName(bundle.Name), files, options.ScriptSettings, ConcatenationToken, options.EmitSourceMaps);
 
         return (content, map ?? string.Empty);
     }

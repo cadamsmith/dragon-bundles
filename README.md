@@ -124,7 +124,7 @@ Both builds share one API and produce the same production output shape (fingerpr
 | Minification timing | request time, cached by System.Web | startup |
 | Content-hash cache busting (`?v=`) | ✓ (System.Web) | ✓ |
 | Subresource Integrity + `crossorigin` (optional) | ✓ | ✓ |
-| JS source maps | ✓ | ✓ |
+| JS source maps (optional) | ✓ | ✓ |
 | ASI-safe JS concatenation | ✓ | ✓ |
 | Bundles served at legacy paths (`~/bundles/jquery`) | ✓ | ✓ |
 | Works under a virtual directory / `UsePathBase` | ✓ | ✓ |
@@ -352,6 +352,19 @@ BundleTable.Bundles.ConfigureBundling(o =>
 With both off, tags are exactly what `@Styles.Render` / `@Scripts.Render` emit
 (`<link href="..." rel="stylesheet"/>` and `<script src="..."></script>`), so pages keep their markup when you move off
 `System.Web.Optimization`.
+
+## source maps
+
+Script bundles come with a source map by default, which lets anyone with browser devtools read the original source
+files. System.Web.Optimization served none. To stop publishing them:
+
+```csharp
+builder.Services.AddBundling(o => o.EmitSourceMaps = false);                 // ASP.NET Core
+BundleTable.Bundles.ConfigureBundling(o => o.EmitSourceMaps = false);        // classic ASP.NET, before registering bundles
+```
+
+Script bundles then end without the `//# sourceMappingURL=` comment, and no map is served. The rest of each bundle is
+unchanged, but its bytes, and so its `?v=` and `integrity`, change once.
 
 ## requirements
 
