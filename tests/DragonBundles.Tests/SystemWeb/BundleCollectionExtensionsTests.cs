@@ -50,6 +50,21 @@ public class BundleCollectionExtensionsTests
         }
     }
 
+    // #140: the script transform is told whether to write a map; ScriptMapMinifierTests covers what it then writes.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddScriptBundle_PassesEmitSourceMaps_ToItsTransform(bool emit)
+    {
+        BundleCollection bundles = MakeBundles();
+
+        bundles.ConfigureBundling(o => o.EmitSourceMaps = emit).AddScriptBundle("app", "~/Scripts/app.js");
+
+        NUglifyScriptTransform transform = Assert.IsType<NUglifyScriptTransform>(
+            Assert.Single(bundles.GetBundleFor("~/bundles/js/app")!.Transforms));
+        Assert.Equal(emit, transform.EmitsSourceMap);
+    }
+
     [Fact]
     public void AddStyleBundle_RegistersNUglifyTransform()
     {

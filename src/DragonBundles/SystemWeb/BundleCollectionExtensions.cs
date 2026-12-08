@@ -81,18 +81,24 @@ public static class BundleCollectionExtensions
     public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name, params string[] files)
     {
         string virtualPath = Register(name, css: false);
+        BundlingOptions options = _optionsTable.GetOrCreateValue(bundles);
         ScriptBundle bundle = new(virtualPath);
-        ApplyOrdering(bundle, _optionsTable.GetOrCreateValue(bundles));
+        ApplyOrdering(bundle, options);
         bundle.Transforms.Clear();
         string mapKey = BundleAddress.IsPath(name) ? virtualPath : name;
-        bundle.Transforms.Add(new NUglifyScriptTransform(mapKey, _optionsTable.GetOrCreateValue(bundles).ScriptSettings));
+        bundle.Transforms.Add(new NUglifyScriptTransform(mapKey, options.ScriptSettings, options.EmitSourceMaps));
         foreach (string file in files)
         {
             bundle.Include(file);
         }
 
         bundles.Add(bundle);
-        if (BundleAddress.IsPath(name))
+        if (!options.EmitSourceMaps)
+        {
+            // No map to serve (#140). The shared route may exist for another collection's bundles; it 404s for this
+            // one, which stores no map.
+        }
+        else if (BundleAddress.IsPath(name))
         {
             EnsurePathSourceMapRoute(virtualPath);
         }

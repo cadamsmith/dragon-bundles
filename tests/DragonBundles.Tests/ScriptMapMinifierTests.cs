@@ -20,6 +20,20 @@ public class ScriptMapMinifierTests
         Assert.NotNull(map);
     }
 
+    // #140: the bytes a bundle with a map has, less the comment.
+    [Fact]
+    public void WithoutAMap_TheContentIsTheSame_LessTheComment()
+    {
+        (string, string)[] files =
+            [("~/a.js", "function alpha(name) { return 'hi ' + name; }"), ("~/b.js", "var b = 2;"), ("~/lib.min.js", "var c=3;")];
+
+        (string mapped, _) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n");
+        (string unmapped, string? map) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n", emitSourceMap: false);
+
+        Assert.Null(map);
+        Assert.Equal(mapped[..mapped.LastIndexOf("//# sourceMappingURL=", StringComparison.Ordinal)].TrimEnd(), unmapped);
+    }
+
     [Fact]
     public void Map_ListsEverySource()
     {

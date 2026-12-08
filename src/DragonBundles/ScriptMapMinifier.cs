@@ -16,16 +16,21 @@ static class ScriptMapMinifier
     /// <summary>
     /// Minifies <paramref name="files"/> (in order) into one bundle.
     /// </summary>
+    /// <remarks>
+    /// With <c>emitSourceMap</c> <see langword="false"/> (<c>BundlingOptions.EmitSourceMaps</c> off, #140): the same
+    /// minified files, joined the same way, with no map and no comment, so the original sources aren't published.
+    /// </remarks>
     /// <returns>
     /// The minified bundle content — with a trailing <c>//# sourceMappingURL={bundleFileName}.map</c>
     /// comment when at least one file produced mappings — and the map JSON, or <c>null</c> when no
-    /// file was minified (a bundle of only pre-minified files carries no map).
+    /// file was minified (a bundle of only pre-minified files carries no map) or no map was asked for.
     /// </returns>
     public static (string Content, string? Map) Minify(
         string bundleFileName,
         IReadOnlyList<(string SourceUrl, string Content)> files,
         CodeSettings settings,
-        string concatenationToken)
+        string concatenationToken,
+        bool emitSourceMap = true)
     {
         // bundleFileName is the bundle's last URL segment (BundleAddress.ScriptFileName): "app.min.js", or
         // "jquery" for a bundle served at a path. The map sits next to it, and the comment is relative to it.
@@ -37,7 +42,10 @@ static class ScriptMapMinifier
         sourceMap.StartPackage(bundleFileName, mapFileName);
 
         CodeSettings mapSettings = settings.Clone();
-        mapSettings.SymbolsMap = sourceMap;
+        if (emitSourceMap)
+        {
+            mapSettings.SymbolsMap = sourceMap;
+        }
 
         StringBuilder output = new();
         bool hasMappings = false;
@@ -73,7 +81,7 @@ static class ScriptMapMinifier
         // pre-minified files has no mappings and must pass through verbatim.
         string result = output.ToString();
         string? map = null;
-        if (hasMappings)
+        if (hasMappings && emitSourceMap)
         {
             result += Environment.NewLine + "//# sourceMappingURL=" + mapFileName;
             map = mapWriter.ToString();
