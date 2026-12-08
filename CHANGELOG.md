@@ -1,5 +1,34 @@
 # changelog
 
+## 0.8.0 (2026-12-08)
+
+### added
+- **Each bundle's resolved source files, on both targets**, to check a migrated bundle is built from the same files
+  in the same order (its bytes differ anyway: NUglify replaces WebGrease). On ASP.NET Core, `Files` on the
+  `BundleReference` that `IBundleUrls` returns; on classic ASP.NET, `BundleTable.Bundles.ResolvedFiles(name)` during a
+  request, which asks System.Web, so its file ordering, `.min` substitution and `{version}` matches show. Both list
+  app-relative paths (`~/Scripts/app.js`). (#124, ADR 0017)
+
+- **`BundlingOptions.EmitSourceMaps`**, on by default. Off, script bundles carry no `//# sourceMappingURL=` comment and
+  no map is served, so a site stops publishing its original sources, as System.Web.Optimization never did. The rest of
+  each bundle is unchanged, but its `?v=` and integrity change once. (#140)
+
+### fixed
+- **Classic ASP.NET: a bundle edited on a running site is no longer blocked by the browser.** System.Web sends bundles
+  public and varied by User-Agent, so ASP.NET's output cache kept the response to a request without `?v=` (a
+  hand-written link, a crawler, a monitor) and replayed it at the new `?v=` after a source edit: the page named the new
+  build and its integrity, the browser got the old bytes and refused them. Bundle responses are no longer cached on
+  the server, and a bundle requested without `?v=` is sent `no-cache`, as on ASP.NET Core. This adds a public type,
+  `PreApplicationStartCode`, hidden from IntelliSense, which ASP.NET calls at startup to register the module that does
+  it: no `Web.config` change. (#144, ADR 0016)
+
+- **ASP.NET Core: bundles and source maps state `charset=utf-8`**, as System.Web.Optimization's did. Without it, a page
+  that isn't UTF-8 decoded any non-ASCII text in a bundle wrongly. (#141)
+
+### build
+- The browser checks now cover caching on IIS and Kestrel (the rendered `?v=`, a stale or missing one, a source edit
+  and its revert), `Content-Type`s, and each shared bundle's resolved files, compared across hosts. (#142)
+
 ## 0.7.1 (2026-12-06)
 
 ### fixed
