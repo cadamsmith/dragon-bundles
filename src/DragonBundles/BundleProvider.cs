@@ -294,9 +294,11 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     /// The content type for a request this provider serves, or <see langword="null"/>. Needed because a bundle served
     /// at a path (<c>/bundles/jquery</c>) has no file extension to infer it from.
     /// </summary>
+    // With the charset, as System.Web.Optimization sent bundles (#141): the bytes are UTF-8, and a classic script or a
+    // stylesheet without one is decoded by the page's encoding instead, which garbles any non-ASCII text in it.
     public string? ContentTypeFor(string subpath) => ParseRequest(subpath) switch
     {
-        (string name, bool isMap) when _bundles.ContainsKey(name) => isMap ? "application/json" : ContentType,
+        (string name, bool isMap) when _bundles.ContainsKey(name) => isMap ? "application/json; charset=utf-8" : ContentType,
         _ => null,
     };
 

@@ -4,7 +4,7 @@ namespace DragonBundles;
 sealed class StyleBundleProvider(IWebHostEnvironment env, BundlingOptions options, BundleSourceRoot? sourceRoot = null)
     : BundleProvider<StyleBundle>(env, sourceRoot ?? new BundleSourceRoot(env, options), "/bundles/css/")
 {
-    protected override string ContentType => "text/css";
+    protected override string ContentType => "text/css; charset=utf-8";
     protected override string Extension => "css";
     protected override StyleBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 

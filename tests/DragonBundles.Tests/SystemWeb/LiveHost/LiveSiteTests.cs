@@ -93,6 +93,30 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Equal(tag.Groups["sri"].Value, SriHash.Compute(bundle.Body));
     }
 
+    // #141: System.Web states the charset of every bundle and map; ASP.NET Core matches it, and the e2e job compares
+    // the two.
+    [Theory]
+    [InlineData(true, "text/css; charset=utf-8")]
+    [InlineData(false, "text/javascript; charset=utf-8")]
+    public void ABundle_IsServedWithItsCharset(bool css, string contentType)
+    {
+        Match tag = (css ? _link : _script).Match(Page().Text);
+
+        HostResponse bundle = site.Host.Get(tag.Groups["url"].Value);
+
+        Assert.Equal(contentType, bundle.Headers["Content-Type"]);
+    }
+
+    [Fact]
+    public void ASourceMap_IsServedWithItsCharset()
+    {
+        Page();
+
+        HostResponse map = site.Host.Get("/bundles/js/app.min.js.map");
+
+        Assert.Equal("application/json; charset=utf-8", map.Headers["Content-Type"]);
+    }
+
     // #144: only the rendered ?v= may be kept; without one, every cache must revalidate, as on ASP.NET Core.
     [Fact]
     public void ABundle_IsCacheableAtItsVersion_AndRevalidatedWithoutOne()

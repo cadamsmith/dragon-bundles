@@ -84,6 +84,7 @@ public class BundlingIntegrationTests(BundlingTestFixture fixture) : IClassFixtu
     {
         HttpResponseMessage response = await fixture.Client.GetAsync("/bundles/css/site.min.css");
         Assert.Equal("text/css", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
     }
 
     [Fact]
@@ -91,6 +92,7 @@ public class BundlingIntegrationTests(BundlingTestFixture fixture) : IClassFixtu
     {
         HttpResponseMessage response = await fixture.Client.GetAsync("/bundles/js/app.min.js");
         Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
     }
 
     [Fact]
@@ -117,6 +119,7 @@ public class BundlingIntegrationTests(BundlingTestFixture fixture) : IClassFixtu
         HttpResponseMessage response = await fixture.Client.GetAsync("/bundles/js/app.min.js.map");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
 
         string content = await response.Content.ReadAsStringAsync();
         using JsonDocument doc = JsonDocument.Parse(content);

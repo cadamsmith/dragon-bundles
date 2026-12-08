@@ -14,10 +14,11 @@
 //   - ~/bundles/dragon (a {version} token) ran its matched files and none of the near-misses next to them.
 //   - paths listed in a target's "forbidden" (files under a SourceRoot no bundle needs) are 404s.
 //   - ~/bundles/kept-urls (RebaseUrls = false) serves its url() exactly as written, the same bytes on every target.
+//   - every bundle and source map states charset=utf-8 (#141);
 //   - cache-busting (#142): each bundle at its rendered ?v= may be cached for a year; at a stale ?v= or with none, and
 //     its source map, must be revalidated.
 // Then, across targets: every bundle named by a path ("~/...") is served at the same path (below each target's base),
-// and ~/bundles/dragon ran the same files in the same order.
+// ~/bundles/dragon ran the same files in the same order, and every bundle and map has the same Content-Type.
 // Last, on targets with a "touch" file (the source of ~/Content/theme that target reads, absolute or relative to the
 // repo root; targets may share one):
 // a rule is appended to each file, and every such target must render a new ?v= and integrity for ~/Content/theme alone,
@@ -41,6 +42,7 @@ const bundlePaths = {};
 const dragonVersions = {};
 const keptCss = {};
 const renderedTags = {};
+const contentTypes = {};
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const touchedBundle = '~/Content/theme';
@@ -91,6 +93,13 @@ function withVersion(url, version) {
   if (version === null) result.searchParams.delete('v');
   else result.searchParams.set('v', version);
   return result.href;
+}
+
+// The bytes are UTF-8, and a script or stylesheet sent without a charset is decoded by the page's encoding instead.
+function expectUtf8(target, what, response) {
+  const contentType = (response.headers()['content-type'] ?? '').toLowerCase().replace(/\s+/g, '');
+  contentTypes[target.name][what] = contentType;
+  if (!contentType.includes('charset=utf-8')) fail(target, `${what}: Content-Type ${JSON.stringify(contentType)} has no charset=utf-8`);
 }
 
 const sri = bytes => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
@@ -197,6 +206,7 @@ try {
     renderedTags[target.name] = byName(tags);
     const base = new URL(target.url).pathname.replace(/\/$/, '');
     bundlePaths[target.name] = {};
+    contentTypes[target.name] = {};
     for (const tag of tags) {
       if (!tag.integrity) fail(target, `${tag.name}: no integrity attribute`);
       const path = new URL(tag.url).pathname;
@@ -205,6 +215,7 @@ try {
 
       // Cache-busting: only the rendered ?v= may be kept.
       const current = await page.request.get(tag.url);
+      expectUtf8(target, tag.name, current);
       expectCachedForAYear(target, `${tag.name} at its rendered ?v=`, current);
       expectRevalidated(target, `${tag.name} at a stale ?v=`, await page.request.get(withVersion(tag.url, 'stale')));
       expectRevalidated(target, `${tag.name} without ?v=`, await page.request.get(withVersion(tag.url, null)));
@@ -219,6 +230,7 @@ try {
       if (mapResponse.status() !== 200) { fail(target, `${tag.name}: map ${mapUrl.pathname} returned ${mapResponse.status()}`); continue; }
       // A map is named after its bundle, not versioned, so it must be revalidated too.
       expectRevalidated(target, `${tag.name}: map ${mapUrl.pathname}`, mapResponse);
+      expectUtf8(target, `${tag.name} (map)`, mapResponse);
       const map = await mapResponse.json();
       if (!Array.isArray(map.sources) || map.sources.length === 0) fail(target, `${tag.name}: map has no sources`);
       for (const source of map.sources ?? []) {
@@ -325,6 +337,11 @@ for (const name of names.slice(1)) {
   }
   // Same bytes for a bundle whose urls are kept as written.
   if (keptCss[name] !== keptCss[names[0]]) failures.push(`~/bundles/kept-urls: ${names[0]} and ${name} serve different CSS`);
+  // Same Content-Type for every bundle and map that both serve.
+  for (const [what, type] of Object.entries(contentTypes[names[0]])) {
+    const other = contentTypes[name][what];
+    if (other !== undefined && other !== type) failures.push(`${what}: Content-Type ${type} on ${names[0]} but ${other} on ${name}`);
+  }
   // Same files, same order, for the same {version} registration.
   if (dragonVersions[name] !== dragonVersions[names[0]]) {
     failures.push(`~/bundles/dragon: ran ${dragonVersions[names[0]]} on ${names[0]} but ${dragonVersions[name]} on ${name}`);
