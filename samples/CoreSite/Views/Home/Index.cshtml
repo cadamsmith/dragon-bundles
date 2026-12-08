@@ -1,5 +1,19 @@
+@inject DragonBundles.IBundleUrls Bundles
 @{
     Layout = null;
+    // The files each bundle the MVC 5 sample also registers is built from, in the same order as its BundleFiles.cs,
+    // for eng/e2e/check.mjs (#124).
+    Dictionary<string, IReadOnlyList<string>> bundleFiles = new()
+    {
+        ["site"] = Bundles.Style("site").Files,
+        ["app"] = Bundles.Script("app").Files,
+        ["~/Content/styles"] = Bundles.Style("~/Content/styles").Files,
+        ["~/bundles/styles"] = Bundles.Style("~/bundles/styles").Files,
+        ["~/bundles/legacy"] = Bundles.Script("~/bundles/legacy").Files,
+        ["~/bundles/dragon"] = Bundles.Script("~/bundles/dragon").Files,
+        ["~/Content/theme"] = Bundles.Style("~/Content/theme").Files,
+        ["~/bundles/kept-urls"] = Bundles.Style("~/bundles/kept-urls").Files,
+    };
 }
 <!DOCTYPE html>
 <html>
@@ -15,5 +29,6 @@
     <script-bundle name="app" />
     <script-bundle name="~/bundles/legacy" />
     <script-bundle name="~/bundles/dragon" />
+    <script type="application/json" id="bundle-files">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(bundleFiles))</script>
 </body>
 </html>

@@ -117,6 +117,20 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Equal("application/json; charset=utf-8", map.Headers["Content-Type"]);
     }
 
+    // #124: the files System.Web actually bundles, as it orders, substitutes and resolves them.
+    [Theory]
+    [InlineData("app", new[] { "~/Scripts/utils.js", "~/Scripts/app.js" })]
+    [InlineData("~/bundles/reordered", new[] { "~/Scripts/jquery-1.0.0.js", "~/Scripts/app.js" })]
+    [InlineData("~/bundles/ordered", new[] { "~/Scripts/app.js", "~/Scripts/jquery-1.0.0.js" })]
+    [InlineData("~/bundles/lib", new[] { "~/Scripts/lib.min.js" })]
+    [InlineData("~/Content/theme", new[] { "~/Content/css/theme-1.2.0.css" })]
+    public void ResolvedFiles_AreWhatSystemWebBundles(string name, string[] files)
+    {
+        Page();
+
+        Assert.Equal(files, site.Host.ResolvedFiles(name));
+    }
+
     // #144: only the rendered ?v= may be kept; without one, every cache must revalidate, as on ASP.NET Core.
     [Fact]
     public void ABundle_IsCacheableAtItsVersion_AndRevalidatedWithoutOne()

@@ -36,7 +36,9 @@ Only eight types are public — everything else is `internal`:
   build the tag helpers use (`FindTag`); replaces `Scripts.Url` / `RenderFormat`. Singleton registered by `AddBundling`
   (which also registers `IHttpContextAccessor`, for `PathBase`); the internal implementation is `BundleUrls`. Unknown
   names throw ([ADR 0012](docs/decisions/0012-bundle-urls-service.md)).
-- `BundleReference` — the record it returns (`Url`, `Integrity`; `ToString()` is the URL)
+- `BundleReference` — the record it returns (`Url`, `Integrity`; `ToString()` is the URL), plus `Files`: the bundle's
+  resolved sources, app-relative, in order (`FindFiles`), to compare with net48's `ResolvedFiles`
+  ([ADR 0017](docs/decisions/0017-resolved-bundle-files.md))
 - `StyleBundleOptions` — per-bundle settings for the `AddStyleBundle(name, configure, files)` overload (a default
   interface member of `IBundleConfigurator`, so existing implementers still compile): `RebaseUrls` and `KeepUrlsIn`
   keep CSS `url()`s as written ([ADR 0013](docs/decisions/0013-keep-css-urls.md)). TFM-neutral, also public on net48.
@@ -88,7 +90,7 @@ compiled at runtime by an older C# compiler, and a static extension-block member
 
 Five types are public:
 
-- `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when each bundle is registered, so set them first). Registers bundles at `~/bundles/css/{name}` / `~/bundles/js/{name}`, or at the name itself when it is a path, with NUglify transforms.
+- `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when each bundle is registered, so set them first). Registers bundles at `~/bundles/css/{name}` / `~/bundles/js/{name}`, or at the name itself when it is a path, with NUglify transforms. `ResolvedFiles(name)`: the files System.Web bundles, in order, app-relative, from the cached bundle response's `Files` during a request (`CachedBundleResponse`, shared with the SRI hash; ADR 0017).
 - `HtmlHelperExtensions` — `@Html.StyleBundle(name)` and `@Html.ScriptBundle(name)`. When optimizations are enabled, hand-builds the bundle tag with `integrity="sha384-..." crossorigin="anonymous" data-bundle="{name}"` (matching the ASP.NET Core tag helpers); when off, falls back to `Styles.Render` / `Scripts.Render` (per-file tags, no SRI).
 - `BundlingOptions` — shared, TFM-neutral minification settings type (also public on net10.0), configured here via `ConfigureBundling`.
 - `StyleBundleOptions` — shared, TFM-neutral per-bundle settings, passed to the `AddStyleBundle(name, configure, files)` overload.
@@ -105,6 +107,7 @@ Internal types:
 - `BundleCachingModule : IHttpModule` — registered by `PreApplicationStartCode.Start()`. On a DragonBundles bundle response: `SetNoServerCaching()`, and `no-cache` without `?v=`.
   Otherwise ASP.NET's output cache kept a response per User-Agent and replayed it at a new `?v=` after an edit, which
   SRI then blocked ([ADR 0016](docs/decisions/0016-net48-bundle-responses-are-not-cached-by-the-server.md)).
+- `CachedBundleResponse` — the bundle response System.Web has cached (`CacheLookup`, else build + `UpdateCache`), for the SRI hash and `ResolvedFiles` (ADR 0004)
 - `SourceMapStore` — static in-memory map of bundle key (plain name, or app-relative path) → generated source-map JSON
 - `SourceMapHandler : IHttpHandler`, with `SourceMapRouteHandler` (shared route `bundles/js/{name}.min.js.map`) and `FixedSourceMapRouteHandler` (one `{path}.map` route per path-named script bundle)
 

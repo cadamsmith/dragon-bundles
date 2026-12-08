@@ -110,6 +110,52 @@ public static class BundleCollectionExtensions
         return bundles;
     }
 
+    /// <summary>
+    /// The source files System.Web.Optimization bundles for <paramref name="name"/>, in the order it bundles them,
+    /// app-relative (<c>~/Scripts/app.js</c>): after its file ordering (unless <c>PreserveFileOrder</c>), wildcards,
+    /// <c>{version}</c> tokens and, with optimizations on, a <c>.min.js</c> it serves in place of a listed file. Compare
+    /// it with <c>BundleReference.Files</c> from <c>IBundleUrls</c> on ASP.NET Core (#124).
+    /// </summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="name">
+    /// The name or path the bundle was registered with. A plain name used for both a style and a script bundle is
+    /// ambiguous: pass the bundle's path instead (<c>~/bundles/css/{name}</c> or <c>~/bundles/js/{name}</c>).
+    /// </param>
+    /// <exception cref="InvalidOperationException">Called outside a request, or no bundle has that name.</exception>
+    public static IReadOnlyList<string> ResolvedFiles(this BundleCollection bundles, string name)
+    {
+        HttpContext context = HttpContext.Current
+            ?? throw new InvalidOperationException("ResolvedFiles resolves files as a request would: call it during one.");
+        Bundle bundle = FindBundle(bundles, name);
+
+        // The files of the response the bundle handler serves, the ones its transforms minified. Bundle.EnumerateFiles
+        // is too early: it lists files before System.Web orders them and substitutes .min files. VirtualFile is the file
+        // read, not the one listed.
+        BundleResponse response = CachedBundleResponse.Get(bundle, bundles, bundle.Path, context);
+        return [.. response.Files.Select(f => VirtualPathUtility.ToAppRelative(f.VirtualFile.VirtualPath))];
+    }
+
+    static Bundle FindBundle(BundleCollection bundles, string name)
+    {
+        if (BundleAddress.IsPath(name))
+        {
+            return bundles.GetBundleFor(BundleAddress.ToAppRelative(name)) ?? throw UnknownBundle(name);
+        }
+
+        Bundle? style = bundles.GetBundleFor(VirtualPath(name, css: true));
+        Bundle? script = bundles.GetBundleFor(VirtualPath(name, css: false));
+        if (style is not null && script is not null)
+        {
+            throw new InvalidOperationException(
+                $"'{name}' names a style and a script bundle: pass \"{VirtualPath(name, css: true)}\" or \"{VirtualPath(name, css: false)}\".");
+        }
+
+        return style ?? script ?? throw UnknownBundle(name);
+    }
+
+    static InvalidOperationException UnknownBundle(string name) =>
+        new($"No bundle named '{name}' is registered. Register it with AddStyleBundle or AddScriptBundle.");
+
     // PreserveFileOrder (#93): replace the default orderer, which applies BundleCollection.FileSetOrderList, with
     // one that keeps the listed order. See docs/decisions/0008-preserve-file-order.md.
     static void ApplyOrdering(Bundle bundle, BundlingOptions options)

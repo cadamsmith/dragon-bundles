@@ -106,6 +106,17 @@ The safe order of moves: on the legacy app, list files in the order System.Web s
 substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move to ASP.NET Core with the same
 registrations.
 
+To check a moved bundle is built from the same files, in the same order, compare the two lists (app-relative, such as
+`~/Scripts/app.js`). The bytes will differ anyway, since the minifier and CSS url rewriting changed:
+
+```csharp
+// classic ASP.NET, during a request: the files System.Web actually bundles (its ordering, .min substitution, {version})
+IReadOnlyList<string> before = BundleTable.Bundles.ResolvedFiles("~/bundles/jquery");
+
+// ASP.NET Core
+IReadOnlyList<string> after = bundleUrls.Script("~/bundles/jquery").Files;   // IBundleUrls
+```
+
 A full step-by-step guide, with the two sample apps CI checks in a real browser, is in
 [docs/migration-walkthrough.md](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/migration-walkthrough.md).
 
