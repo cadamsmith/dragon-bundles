@@ -134,6 +134,7 @@ jobs:
       - name: Browser checks
         working-directory: eng/e2e
         env:
-          E2E_TARGETS: '[{"name":"iis","url":"http://localhost:8080/"},{"name":"iis-vdir","url":"http://localhost:8081/legacyapp/"},{"name":"core","url":"http://localhost:5080/"},{"name":"core-pathbase","url":"http://localhost:5081/coreapp/"},{"name":"core-sourceroot","url":"http://localhost:5082/","forbidden":["Web.config","Global.asax.cs","Views/Home/Index.cshtml","bin/Mvc5Site.dll"]}]'
+          # "touch": the copy of ~/Content/theme's source each target reads (start-iis.ps1 hosts a copy of the site).
+          E2E_TARGETS: '[{"name":"iis","url":"http://localhost:8080/","touch":"C:/dragon-e2e/site/Content/css/theme-1.2.0.css"},{"name":"iis-vdir","url":"http://localhost:8081/legacyapp/","touch":"C:/dragon-e2e/site/Content/css/theme-1.2.0.css"},{"name":"core","url":"http://localhost:5080/","touch":"samples/CoreSite/wwwroot/Content/css/theme-1.2.0.css"},{"name":"core-pathbase","url":"http://localhost:5081/coreapp/","touch":"samples/CoreSite/wwwroot/Content/css/theme-1.2.0.css"},{"name":"core-sourceroot","url":"http://localhost:5082/","touch":"samples/Mvc5Site/Content/css/theme-1.2.0.css","forbidden":["Web.config","Global.asax.cs","Views/Home/Index.cshtml","bin/Mvc5Site.dll"]}]'
         run: node check.mjs
 

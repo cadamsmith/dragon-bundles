@@ -93,6 +93,20 @@ public class LiveSiteTests(LiveSiteFixture site)
         Assert.Equal(tag.Groups["sri"].Value, SriHash.Compute(bundle.Body));
     }
 
+    // #144: only the rendered ?v= may be kept; without one, every cache must revalidate, as on ASP.NET Core.
+    [Fact]
+    public void ABundle_IsCacheableAtItsVersion_AndRevalidatedWithoutOne()
+    {
+        Match tag = _script.Match(Page().Text);
+
+        HostResponse current = site.Host.Get(tag.Groups["url"].Value);
+        HostResponse unversioned = site.Host.Get("/bundles/js/app");
+
+        Assert.Equal("public", current.Headers["Cache-Control"]);
+        Assert.True(unversioned.Status == 200, Describe(unversioned));
+        Assert.Contains("no-cache", unversioned.Headers["Cache-Control"], StringComparison.Ordinal);
+    }
+
     static string Describe(HostResponse response) =>
         string.Join("; ", response.Headers.Select(h => $"{h.Key}: {h.Value}"))
         + " | " + new string([.. response.Text.Take(400)]);

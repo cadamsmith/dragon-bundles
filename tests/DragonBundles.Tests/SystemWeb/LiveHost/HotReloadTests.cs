@@ -30,4 +30,31 @@ public class HotReloadTests(EditableSiteFixture site) : IClassFixture<EditableSi
         Assert.Contains("after an edit", bundle.Text);
         Assert.Equal(after.Groups["sri"].Value, SriHash.Compute(bundle.Body));
     }
+
+    static readonly Regex _theme = new("<link rel=\"stylesheet\" href=\"(?<url>/Content/theme\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\"");
+
+    // #144: a response System.Web sent for the bundle without ?v= was kept by ASP.NET's output cache and replayed at
+    // the new ?v= after an edit, so the bytes no longer matched the page's integrity.
+    [Fact]
+    public async Task ARequestWithoutAVersion_DoesNotPinTheOldBuild()
+    {
+        Match before = _theme.Match(site.Home.Text);
+        Assert.True(before.Success);
+        Assert.Equal(200, site.Host.Get("/Content/theme").Status);
+
+        File.AppendAllText(Path.Combine(site.SitePath, "Content", "css", "theme-1.2.0.css"), "\n.after-an-edit { color: red; }\n");
+
+        Match after = before;
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.Elapsed < TimeSpan.FromSeconds(20) && after.Groups["url"].Value == before.Groups["url"].Value)
+        {
+            await Task.Delay(200);
+            after = _theme.Match(site.Host.Get("/").Text);
+        }
+
+        Assert.NotEqual(before.Groups["url"].Value, after.Groups["url"].Value);
+        Mvc5Site.Testing.HostResponse bundle = site.Host.Get(after.Groups["url"].Value);
+        Assert.Contains("after-an-edit", bundle.Text);
+        Assert.Equal(after.Groups["sri"].Value, SriHash.Compute(bundle.Body));
+    }
 }
