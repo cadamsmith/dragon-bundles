@@ -4,7 +4,7 @@ namespace DragonBundles;
 sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions options, BundleSourceRoot? sourceRoot = null)
     : BundleProvider<ScriptBundle>(env, sourceRoot ?? new BundleSourceRoot(env, options), "/bundles/js/")
 {
-    protected override string ContentType => "text/javascript";
+    protected override string ContentType => "text/javascript; charset=utf-8";
     protected override string Extension => "js";
     protected override string ConcatenationToken => ";" + Environment.NewLine;
     protected override ScriptBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);

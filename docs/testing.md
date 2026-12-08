@@ -93,6 +93,7 @@ The `e2e-browser` CI job builds in Release, then:
      `url()` points at;
    - a source map or map source that doesn't resolve the way devtools resolves it;
    - any `~/` bundle served at different paths by the two apps;
+   - a bundle or source map without `charset=utf-8`, or with a different `Content-Type` on another target (#141);
    - a target's `forbidden` paths (files under its source root that no bundle needs) not being 404s;
    - a bundle at its rendered `?v=` that a cache may not keep for a year (`max-age` on Core, `Expires` on System.Web;
      either passes), or one at a stale `?v=` or without one, or a source map, that a cache may keep without

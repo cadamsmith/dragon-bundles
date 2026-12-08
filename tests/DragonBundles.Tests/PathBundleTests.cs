@@ -94,6 +94,7 @@ public class PathBundleTests(PathBundleFixture fixture) : IClassFixture<PathBund
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/css", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
         Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
         Assert.Contains("url(img/bg.png)", await response.Content.ReadAsStringAsync()); // relative to /Content/css
     }
@@ -106,12 +107,14 @@ public class PathBundleTests(PathBundleFixture fixture) : IClassFixture<PathBund
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
         Assert.EndsWith("//# sourceMappingURL=jquery.map", js.TrimEnd());
 
         // "jquery.map" relative to /bundles/jquery is /bundles/jquery.map.
         HttpResponseMessage map = await fixture.Client.GetAsync("/bundles/jquery.map");
         Assert.Equal(HttpStatusCode.OK, map.StatusCode);
         Assert.Equal("application/json", map.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", map.Content.Headers.ContentType?.CharSet);
         using JsonDocument doc = JsonDocument.Parse(await map.Content.ReadAsStringAsync());
         Assert.Equal("jquery", doc.RootElement.GetProperty("file").GetString());
         string[] sources = [.. doc.RootElement.GetProperty("sources").EnumerateArray().Select(e => e.GetString()!)];
