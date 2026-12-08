@@ -14,7 +14,7 @@ How dragon-bundles is tested, and why each layer exists. Commands are in [CONTRI
 | Public API shape, classic ASP.NET | `SystemWeb/PublicApiShapeTests.cs` | net48 (compiles anywhere, runs on Windows) | helpers that don't bind the way a view calls them |
 | Live System.Web host, classic ASP.NET | `SystemWeb/LiveHost/` + `samples/Mvc5Site/Testing/InProcessHost.cs` | net48 (Windows) | rendering, SRI against served bytes, CSS url rebasing, source-map serving, bundle build counts |
 | Live System.Web, debug mode and hot reload | `SystemWeb/LiveHost/DebugModeTests`, `HotReloadTests` (`SiteCopyFixture`) | net48 (Windows) | per-file tags with `debug="true"`; a source edit rebuilding the bundle with a matching SRI |
-| Real hosts in a real browser | `eng/e2e/` (`start-iis.ps1`, `start-core.ps1`, `check.mjs`), CI job `e2e-browser` | Windows CI | IIS integrated mode, virtual directories / PathBase, SRI accepted by Chromium, CSS and scripts applied, source maps resolving as devtools does, same URLs on both targets |
+| Real hosts in a real browser | `eng/e2e/` (`start-iis.ps1`, `start-core.ps1`, `check.mjs`), CI job `e2e-browser` | Windows CI | IIS integrated mode, virtual directories / PathBase, SRI accepted by Chromium, CSS and scripts applied, source maps resolving as devtools does, same URLs on both targets, cache headers and `?v=` changes on a source edit |
 | View precompilation, classic ASP.NET | `samples/Mvc5Site` + `eng/precompile-mvc5-sample.ps1` | Windows CI, at MVC 5.3.0 and at the 5.0.0 floor | views that don't compile against the public API with an old C# compiler, or against the oldest supported MVC |
 
 ## samples/Mvc5Site
@@ -93,7 +93,15 @@ The `e2e-browser` CI job builds in Release, then:
      `url()` points at;
    - a source map or map source that doesn't resolve the way devtools resolves it;
    - any `~/` bundle served at different paths by the two apps;
-   - a target's `forbidden` paths (files under its source root that no bundle needs) not being 404s.
+   - a target's `forbidden` paths (files under its source root that no bundle needs) not being 404s;
+   - a bundle at its rendered `?v=` that a cache may not keep for a year (`max-age` on Core, `Expires` on System.Web;
+     either passes), or one at a stale `?v=` or without one, or a source map, that a cache may keep without
+     revalidating: after a rebuild it would serve old bytes the page's new integrity rejects (#142).
+4. Then, on each target with a `touch` file (the source of `~/Content/theme` it reads), `check.mjs` appends a rule to
+   that file and fails unless every such target soon renders a new `?v=` and integrity for `~/Content/theme` alone,
+   serves the rule at the new URL with that integrity, and stops caching the old URL. It restores the file, and each
+   target must render the original URL and integrity again: the version comes from the bytes, on both hosts. Don't run
+   it against a working copy you are editing.
 
 To run it locally against the Core sample:
 
@@ -101,7 +109,7 @@ To run it locally against the Core sample:
 dotnet build -c Release
 cd samples/CoreSite && ASPNETCORE_ENVIRONMENT=Production dotnet bin/Release/net10.0/CoreSite.dll --urls http://localhost:5080 &
 cd eng/e2e && npm ci && npx playwright install chromium
-E2E_TARGETS='[{"name":"core","url":"http://localhost:5080/"}]' node check.mjs
+E2E_TARGETS='[{"name":"core","url":"http://localhost:5080/","touch":"samples/CoreSite/wwwroot/Content/css/theme-1.2.0.css"}]' node check.mjs
 ```
 
 ## packaged analyzer (eng/check-package-consumer.sh)

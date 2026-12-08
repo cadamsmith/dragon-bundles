@@ -173,7 +173,8 @@ the reasons for each are in [docs/testing.md](docs/testing.md).
 
 `samples/CoreSite` is the ASP.NET Core counterpart of `samples/Mvc5Site`. Keep their shared bundle registrations
 identical, and keep `CoreSite/wwwroot/{Content,Scripts}` in step with the MVC sample's files: the `e2e-browser` CI job
-(`eng/e2e/`) checks both in IIS, Kestrel and Chromium and compares their bundle URLs. One Kestrel target runs CoreSite
+(`eng/e2e/`) checks both in IIS, Kestrel and Chromium, compares their bundle URLs, and checks cache-busting (cache headers, and a
+source edit moving only that bundle's `?v=`) on each. One Kestrel target runs CoreSite
 with `--SourceRoot` pointing at `samples/Mvc5Site`, so the MVC sample's files double as a just-migrated app's. The user-facing guide built on
 them is [docs/migration-walkthrough.md](docs/migration-walkthrough.md).
 
