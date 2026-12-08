@@ -86,12 +86,15 @@ Every public net48 method is a classic `this` extension method, never a member o
 compiled at runtime by an older C# compiler, and a static extension-block member can't be called on `Html` at all
 ([ADR 0001](docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md)). `PublicApiShapeTests` enforces it.
 
-Four types are public:
+Five types are public:
 
 - `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when each bundle is registered, so set them first). Registers bundles at `~/bundles/css/{name}` / `~/bundles/js/{name}`, or at the name itself when it is a path, with NUglify transforms.
 - `HtmlHelperExtensions` — `@Html.StyleBundle(name)` and `@Html.ScriptBundle(name)`. When optimizations are enabled, hand-builds the bundle tag with `integrity="sha384-..." crossorigin="anonymous" data-bundle="{name}"` (matching the ASP.NET Core tag helpers); when off, falls back to `Styles.Render` / `Scripts.Render` (per-file tags, no SRI).
 - `BundlingOptions` — shared, TFM-neutral minification settings type (also public on net10.0), configured here via `ConfigureBundling`.
 - `StyleBundleOptions` — shared, TFM-neutral per-bundle settings, passed to the `AddStyleBundle(name, configure, files)` overload.
+- `PreApplicationStartCode` — `Start()`, named by the assembly's `PreApplicationStartMethod`, registers
+  `BundleCachingModule`. Public only because ASP.NET requires it; `[EditorBrowsable(Never)]`, like System.Web.Mvc's
+  ([ADR 0016](docs/decisions/0016-net48-bundle-responses-are-not-cached-by-the-server.md)).
 
 Internal types:
 
@@ -99,8 +102,7 @@ Internal types:
 - `NUglifyStyleTransform : IBundleTransform` — replaces WebGrease's `CssMinify`
 - `NUglifyScriptTransform : IBundleTransform` — replaces WebGrease's `JsMinify`; also generates the JS source map (see below)
 - `RebaseCssUrlTransform : IItemTransform` — per-file CSS `url()` rewriting via the shared `CssUrlRebaser` (replaces System.Web's `CssRewriteUrlTransform`); passes a file through unchanged when its bundle keeps its urls (`StyleBundleOptions`)
-- `BundleCachingModule : IHttpModule` — registered from the assembly's `PreApplicationStartMethod`
-  (`BundleCachingStartup`). On a DragonBundles bundle response: `SetNoServerCaching()`, and `no-cache` without `?v=`.
+- `BundleCachingModule : IHttpModule` — registered by `PreApplicationStartCode.Start()`. On a DragonBundles bundle response: `SetNoServerCaching()`, and `no-cache` without `?v=`.
   Otherwise ASP.NET's output cache kept a response per User-Agent and replayed it at a new `?v=` after an edit, which
   SRI then blocked ([ADR 0016](docs/decisions/0016-net48-bundle-responses-are-not-cached-by-the-server.md)).
 - `SourceMapStore` — static in-memory map of bundle key (plain name, or app-relative path) → generated source-map JSON

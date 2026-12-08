@@ -1,11 +1,19 @@
-[assembly: PreApplicationStartMethod(typeof(DragonBundles.BundleCachingStartup), nameof(DragonBundles.BundleCachingStartup.Start))]
+using System.ComponentModel;
+
+[assembly: PreApplicationStartMethod(typeof(DragonBundles.PreApplicationStartCode), nameof(DragonBundles.PreApplicationStartCode.Start))]
 
 namespace DragonBundles;
 
-/// <summary>Registers <see cref="BundleCachingModule"/> in every app that has DragonBundles in its <c>bin</c>, before
-/// the app starts: modules can't be added later.</summary>
-static class BundleCachingStartup
+/// <summary>Runs before a classic ASP.NET app starts. Not meant to be called: ASP.NET calls it, because DragonBundles is
+/// in the app's <c>bin</c>.</summary>
+/// <remarks>Public because ASP.NET requires it of a <see cref="PreApplicationStartMethodAttribute"/> type, as with
+/// System.Web.Mvc's <c>PreApplicationStartCode</c> (ADR 0016).</remarks>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public static class PreApplicationStartCode
 {
+    /// <summary>Registers the module that sets how bundle responses are cached (#144). Modules can only be added before
+    /// the app starts.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Start() => HttpApplication.RegisterModule(typeof(BundleCachingModule));
 }
 

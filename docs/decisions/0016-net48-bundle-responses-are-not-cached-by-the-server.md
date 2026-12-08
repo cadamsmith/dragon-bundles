@@ -33,6 +33,11 @@ cache it. The module is registered with `HttpApplication.RegisterModule` from th
 `PreApplicationStartMethod`, so apps need no `Web.config` change. That API is in .NET Framework 4.5 and later: no new
 package.
 
+ASP.NET only calls a public static method on a public type: with an internal one, the app fails to start and every
+request is a 500. So the net48 assembly gets a fifth public type, `PreApplicationStartCode` with `Start()`, hidden with
+`[EditorBrowsable(Never)]`, the pattern System.Web.Mvc uses. It is not an extension method (ADR 0001 is about what views
+call; nothing calls this). `PublicApiShapeTests.ThePreApplicationStartMethod_IsOneASPNETCanCall` checks it.
+
 ## Consequences
 
 - The server builds nothing more: the bundle response itself is still cached by System.Web.Optimization (in

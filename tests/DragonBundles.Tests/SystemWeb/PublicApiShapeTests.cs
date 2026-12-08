@@ -58,4 +58,18 @@ public class PublicApiShapeTests
         Assert.NotEmpty(methods);
         Assert.All(methods, m => Assert.True(m.IsDefined(typeof(ExtensionAttribute), inherit: false), $"{m.Name} is not a `this` extension method."));
     }
+
+    // #144: ASP.NET refuses to start an app whose PreApplicationStartMethod names a type or method that isn't public
+    // and static, and every request then fails.
+    [Fact]
+    public void ThePreApplicationStartMethod_IsOneASPNETCanCall()
+    {
+        PreApplicationStartMethodAttribute start = typeof(PreApplicationStartCode).Assembly
+            .GetCustomAttribute<PreApplicationStartMethodAttribute>()!;
+
+        Assert.True(start.Type.IsPublic, $"{start.Type} must be public.");
+        MethodInfo? method = start.Type.GetMethod(start.MethodName, BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(method);
+        Assert.Empty(method!.GetParameters());
+    }
 }
