@@ -99,6 +99,10 @@ Internal types:
 - `NUglifyStyleTransform : IBundleTransform` — replaces WebGrease's `CssMinify`
 - `NUglifyScriptTransform : IBundleTransform` — replaces WebGrease's `JsMinify`; also generates the JS source map (see below)
 - `RebaseCssUrlTransform : IItemTransform` — per-file CSS `url()` rewriting via the shared `CssUrlRebaser` (replaces System.Web's `CssRewriteUrlTransform`); passes a file through unchanged when its bundle keeps its urls (`StyleBundleOptions`)
+- `BundleCachingModule : IHttpModule` — registered from the assembly's `PreApplicationStartMethod`
+  (`BundleCachingStartup`). On a DragonBundles bundle response: `SetNoServerCaching()`, and `no-cache` without `?v=`.
+  Otherwise ASP.NET's output cache kept a response per User-Agent and replayed it at a new `?v=` after an edit, which
+  SRI then blocked ([ADR 0016](docs/decisions/0016-net48-bundle-responses-are-not-cached-by-the-server.md)).
 - `SourceMapStore` — static in-memory map of bundle key (plain name, or app-relative path) → generated source-map JSON
 - `SourceMapHandler : IHttpHandler`, with `SourceMapRouteHandler` (shared route `bundles/js/{name}.min.js.map`) and `FixedSourceMapRouteHandler` (one `{path}.map` route per path-named script bundle)
 
@@ -161,6 +165,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 **net48 tests** (`tests/DragonBundles.Tests/SystemWeb/`):
 - `NUglifyTransformTests` — `IBundleTransform` implementations (these hit the `Files == null` fallback, so the map path is covered by `ScriptMapMinifierTests` and the live host) plus `SourceMapStore` round-trip.
 - `BundleCollectionExtensionsTests` — registration (names and paths), transforms, map routes, `PreserveFileOrder`. Uses a fresh `new BundleCollection()` per test (never `BundleTable.Bundles`).
+- `BundleCachingModuleTests` — what the module changes on a bundle response (#144).
 - `SourceMapServingTests` — the source-map handler (serve/404) and route registration, including from parallel callers.
 - `HtmlHelperExtensionsTests` — the default tag shapes, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`.
 - `RebaseCssUrlTransformTests` — bundle-relative CSS urls.
