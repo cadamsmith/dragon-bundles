@@ -176,7 +176,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `HtmlHelperExtensionsTests` — the default tag shapes, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`.
 - `RebaseCssUrlTransformTests` — bundle-relative CSS urls.
 - `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
-- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing and kept urls, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
+- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing and kept urls, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `FolderOrderTests` and `FileSetsClearedTests` (System.Web's own folder order and missing includes, from plain bundles in `samples/Mvc5Site/Probes`; ADR 0018), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
 
 net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
 precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and
