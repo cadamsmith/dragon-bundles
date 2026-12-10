@@ -17,6 +17,18 @@ public class FolderOrderTests(LiveSiteFixture site)
 
     internal static string[] Files(params string[] names) => [.. names.Select(n => _order + n)];
 
+    /// <summary>The files, failing with the whole message when System.Web threw instead (xUnit cuts collections short).</summary>
+    internal static string[] Resolved(InProcessHost host, string name)
+    {
+        string[] files = host.ResolvedFilesOrError(name);
+        if (files.Length == 1 && !files[0].StartsWith("~/", StringComparison.Ordinal))
+        {
+            Assert.Fail($"{name}: {files[0]}");
+        }
+
+        return files;
+    }
+
     internal static string[] JQueryFirst => Files(["jquery-x.js", .. ByName.Where(n => n != "jquery-x.js")]);
 
     [Fact]
@@ -24,7 +36,7 @@ public class FolderOrderTests(LiveSiteFixture site)
     {
         site.Host.Get("/");
 
-        Assert.Equal(JQueryFirst, site.Host.ResolvedFilesOrError("~/probes/wildcard"));
+        Assert.Equal(JQueryFirst, Resolved(site.Host, "~/probes/wildcard"));
     }
 
     [Fact]
@@ -32,7 +44,7 @@ public class FolderOrderTests(LiveSiteFixture site)
     {
         site.Host.Get("/");
 
-        Assert.Equal(JQueryFirst, site.Host.ResolvedFilesOrError("~/probes/directory"));
+        Assert.Equal(JQueryFirst, Resolved(site.Host, "~/probes/directory"));
     }
 
     [Fact]
@@ -40,7 +52,7 @@ public class FolderOrderTests(LiveSiteFixture site)
     {
         site.Host.Get("/");
 
-        Assert.Equal([.. JQueryFirst, _order + "sub/c.js"], site.Host.ResolvedFilesOrError("~/probes/directory-deep"));
+        Assert.Equal([.. JQueryFirst, _order + "sub/c.js"], Resolved(site.Host, "~/probes/directory-deep"));
     }
 
     [Fact]
@@ -48,7 +60,7 @@ public class FolderOrderTests(LiveSiteFixture site)
     {
         site.Host.Get("/");
 
-        Assert.Equal(Files(ByName), site.Host.ResolvedFilesOrError("~/probes/listed-directory"));
+        Assert.Equal(Files(ByName), Resolved(site.Host, "~/probes/listed-directory"));
     }
 
     [Theory]
@@ -59,7 +71,7 @@ public class FolderOrderTests(LiveSiteFixture site)
         site.Host.Get("/");
 
         Assert.Null(site.Host.ProbeThrown(name));
-        Assert.Equal(files, site.Host.ResolvedFilesOrError(name));
+        Assert.Equal(files, Resolved(site.Host, name));
     }
 }
 
@@ -76,6 +88,6 @@ public class FileSetsClearedTests(FileSetsClearedSiteFixture site) : IClassFixtu
     [InlineData("~/probes/directory")]
     public void WithTheFileSetsCleared_AFolderIsServedAsListed(string name)
     {
-        Assert.Equal(FolderOrderTests.Files(FolderOrderTests.ByName), site.Host.ResolvedFilesOrError(name));
+        Assert.Equal(FolderOrderTests.Files(FolderOrderTests.ByName), FolderOrderTests.Resolved(site.Host, name));
     }
 }

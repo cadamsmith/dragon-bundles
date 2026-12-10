@@ -6,7 +6,7 @@ using System.Web.Optimization;
 namespace Mvc5Site
 {
     /// <summary>
-    /// Plain System.Web bundles that pin what System.Web.Optimization does where nothing else says (#149): the order a
+    /// Plain System.Web bundles (no transforms) that pin what System.Web.Optimization does where nothing else says (#149): the order a
     /// folder's files come in (a <c>*</c> pattern, <c>IncludeDirectory</c>), with the default orderer, with an identity
     /// orderer and with <c>FileSetOrderList</c> cleared, and what it does with an <c>Include</c> of a file that does not
     /// exist. The files in Probes/order are named so that an ordinal, an ordinal case-insensitive and a culture-sensitive
@@ -42,7 +42,10 @@ namespace Mvc5Site
         {
             try
             {
-                bundles.Add(include(new ScriptBundle(path)));
+                // A plain Bundle: which files are served, and in what order, is the collection's and the orderer's
+                // business, the same for a ScriptBundle. A ScriptBundle would also minify with WebGrease, which this
+                // sample doesn't load (its own bundles use NUglify).
+                bundles.Add(include(new Bundle(path)));
             }
             catch (Exception ex)
             {
