@@ -41,6 +41,9 @@ namespace Mvc5Site
                 // as written, as System.Web served them, so from /bundles/ they miss the image. Not rendered on the
                 // page for that reason; the tests and the browser check request it directly.
                 .AddStyleBundle("~/bundles/kept-urls", o => o.RebaseUrls = false, "~/Content/css/layout.css");
+
+            // System.Web's own bundles, pinning what it does with folders and missing files (#149).
+            ProbeBundles.Register(BundleTable.Bundles);
         }
     }
 }

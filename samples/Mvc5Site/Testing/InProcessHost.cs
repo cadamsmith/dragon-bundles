@@ -106,6 +106,25 @@ namespace Mvc5Site.Testing
             }
         }
 
+        /// <summary>
+        /// <see cref="ResolvedFiles"/>, or what resolving them threw (<c>"Type: message"</c>), so a probe of a bundle that
+        /// System.Web cannot build reports instead of failing the call across the AppDomain (#149).
+        /// </summary>
+        public string[] ResolvedFilesOrError(string name)
+        {
+            try
+            {
+                return ResolvedFiles(name);
+            }
+            catch (Exception ex)
+            {
+                return new[] { ex.GetType().Name + ": " + ex.Message };
+            }
+        }
+
+        /// <summary>What registering a probe bundle threw, or null (#149).</summary>
+        public string ProbeThrown(string path) => ProbeBundles.Thrown.TryGetValue(path, out string thrown) ? thrown : null;
+
         /// <summary>Asks ASP.NET to shut this application down (its AppDomain unloads once idle).</summary>
         public void Shutdown() => HostingEnvironment.InitiateShutdown();
 
