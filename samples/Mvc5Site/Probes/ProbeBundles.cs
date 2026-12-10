@@ -6,12 +6,13 @@ using System.Web.Optimization;
 namespace Mvc5Site
 {
     /// <summary>
-    /// Plain System.Web bundles (no transforms) that pin what System.Web.Optimization does where nothing else says (#149): the order a
-    /// folder's files come in (a <c>*</c> pattern, <c>IncludeDirectory</c>), with the default orderer, with an identity
-    /// orderer and with <c>FileSetOrderList</c> cleared, and what it does with an <c>Include</c> of a file that does not
-    /// exist. The files in Probes/order are named so that an ordinal, an ordinal case-insensitive and a culture-sensitive
-    /// sort put them in different orders. Not rendered on the page; LiveSiteTests and FolderOrderTests read them through
-    /// <c>ResolvedFiles</c>. Kept out of Content/ and Scripts/, which samples/CoreSite mirrors.
+    /// Plain System.Web bundles (no transforms) that pin what System.Web.Optimization does where nothing else says
+    /// (#149, ADR 0018): the order a folder's files come in (a <c>*</c> pattern, <c>IncludeDirectory</c>), with the
+    /// default orderer, with an identity orderer and with <c>FileSetOrderList</c> cleared, and what it does with an
+    /// <c>Include</c> of a file that does not exist. The files in Probes/order are named so that an ordinal, an ordinal
+    /// case-insensitive and a culture-sensitive sort put them in different orders. Not rendered on the page;
+    /// FolderOrderTests and FileSetsClearedTests read them through <c>ResolvedFiles</c>. Kept out of Content/ and
+    /// Scripts/, which samples/CoreSite mirrors.
     /// </summary>
     public static class ProbeBundles
     {

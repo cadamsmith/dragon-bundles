@@ -22,7 +22,7 @@ Pin them on the real pipeline, with probes in the sample that stay out of the sh
 - `FolderOrderTests` reads them through `ResolvedFiles` (ADR 0017) on the live host. `FileSetsClearedTests` does the
   same on a site copy whose `Web.config` switch clears `FileSetOrderList` before the probes register.
 
-What System.Web does (Windows CI, IIS's in-process host, NTFS):
+What System.Web does (Windows CI, ASP.NET's in-process `ApplicationHost`, NTFS):
 
 - **A folder's files come in ordinal, case-insensitive name order:** `a-b.js`, `a.b.js`, `a10.js`, `A2.js`, `a9.js`,
   `ab.js`, `a_b.js`, `B.js`, `jquery-x.js`. It's the same for `Include("~/Probes/order/*.js")` and
@@ -40,7 +40,8 @@ What System.Web does (Windows CI, IIS's in-process host, NTFS):
 - These are System.Web facts only. DragonBundles still doesn't support `IncludeDirectory` on ASP.NET Core (#106), and
   there a missing file or an unmatched `{version}` still throws at startup (ADR 0009). Failing loudly is still the
   better default on the target, and a translator that wants System.Web's output lists only the files that exist.
-- The listing order is NTFS's. A legacy site on another file system isn't covered.
+- The probes can't tell whether System.Web sorts the files itself or takes the file system's order. Both are NTFS on
+  Windows CI, so a legacy site on another file system isn't covered.
 - The probe bundles are registered in the sample's `Application_Start`. They aren't rendered and aren't in the e2e
   comparison.
 
