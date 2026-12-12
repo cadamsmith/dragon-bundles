@@ -43,7 +43,7 @@ public sealed class ScriptBundleOptions
         if (string.IsNullOrEmpty(CdnPath) && (!string.IsNullOrEmpty(CdnFallbackExpression) || !string.IsNullOrEmpty(CdnIntegrity)))
         {
             throw new ArgumentException(
-                $"Bundle '{bundleName}': CdnFallbackExpression and CdnIntegrity need a CdnPath.", nameof(CdnPath));
+                $"Bundle '{bundleName}': CdnFallbackExpression and CdnIntegrity need a CdnPath.");
         }
     }
 }
