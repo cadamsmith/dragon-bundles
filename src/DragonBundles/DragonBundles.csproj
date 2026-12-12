@@ -73,7 +73,7 @@
       As a package it would only be an unused compile reference, which warns that it doesn't support net8.0. Build-only:
       nothing of it reaches the library or its consumers (#104).
     -->
-    <PackageReference Include="System.IO.Hashing" Version="11.0.0" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.1" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
