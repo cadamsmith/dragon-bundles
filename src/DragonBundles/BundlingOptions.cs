@@ -40,6 +40,14 @@ public sealed class BundlingOptions
     public bool EmitSourceMaps { get; set; } = true;
 
     /// <summary>
+    /// Whether a script bundle with a <see cref="ScriptBundleOptions.CdnPath"/> is loaded from the CDN, as
+    /// System.Web.Optimization's <c>BundleCollection.UseCdn</c> did. Default <see langword="false"/>: the CDN path is
+    /// ignored. Applies outside Development (with optimizations on, on classic ASP.NET, where
+    /// <c>BundleTable.Bundles.UseCdn = true</c> turns it on too).
+    /// </summary>
+    public bool UseCdn { get; set; }
+
+    /// <summary>
     /// classic ASP.NET only: bundle files in exactly the order they are listed. Default <see langword="false"/>, which
     /// keeps System.Web.Optimization's own ordering (<c>BundleCollection.FileSetOrderList</c> moves files such as
     /// <c>jquery*</c> and <c>reset.css</c> first). ASP.NET Core always uses the listed order, so turning this on makes

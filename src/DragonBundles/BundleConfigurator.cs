@@ -22,4 +22,12 @@ sealed class BundleConfigurator(StyleBundleProvider styleProvider, ScriptBundleP
         scriptProvider.Add(name, files);
         return this;
     }
+
+    public IBundleConfigurator AddScriptBundle(string name, Action<ScriptBundleOptions> configure, params string[] files)
+    {
+        ScriptBundleOptions options = new();
+        configure(options);
+        scriptProvider.Add(name, options, files);
+        return this;
+    }
 }

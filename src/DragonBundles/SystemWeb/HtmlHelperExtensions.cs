@@ -27,6 +27,18 @@ public static class HtmlHelperExtensions
         Bundle bundle = BundleTable.Bundles.GetBundleFor(virtualPath);
         BundlingOptions options = BundleCollectionExtensions.GetOptions(BundleTable.Bundles);
 
+        // A CDN copy, with optimizations on, as System.Web rendered one (#139, ADR 0021). In debug, the local files.
+        if (!css && bundle is not null && BundleTable.EnableOptimizations
+            && (options.UseCdn || BundleTable.Bundles.UseCdn)
+            && BundleCollectionExtensions.GetCdn(bundle) is { CdnPath: { Length: > 0 } cdnPath } cdn)
+        {
+            string localUrl = Scripts.Url(virtualPath).ToHtmlString();
+            string localIntegrity = options.EmitIntegrity ? ComputeIntegrity(bundle, virtualPath) : string.Empty;
+            (string cdnTag, string? fallback) = BundleTags.CdnScript(cdnPath, cdn.CdnIntegrity ?? string.Empty,
+                cdn.CdnFallbackExpression ?? string.Empty, localUrl, localIntegrity, name, options);
+            return new MvcHtmlString(fallback is null ? cdnTag : cdnTag + Environment.NewLine + fallback);
+        }
+
         // When optimizations are off (debug), System.Web serves individual unbundled files, so there
         // is no single bundle to hash — fall back to the framework's per-file rendering with no SRI.
         // With every optional attribute turned off, the framework's own tag is exactly what we want

@@ -1,5 +1,14 @@
 # changelog
 
+## unreleased
+
+### added
+- **A script bundle's CDN copy, with the local bundle as its fallback**, as System.Web's `UseCdn`, `CdnPath` and
+  `CdnFallbackExpression` gave it, on both targets: `AddScriptBundle(name, o => { o.CdnPath = ...;
+  o.CdnFallbackExpression = "window.jQuery"; }, files)` with `UseCdn` on in the bundling options. With the tag
+  attributes off, the markup is `Scripts.Render`'s; with them on, the fallback's tag carries the bundle's integrity, and
+  the CDN tag the optional `CdnIntegrity`. (#139, ADR 0021)
+
 ## 0.8.0 (2026-12-08)
 
 ### added

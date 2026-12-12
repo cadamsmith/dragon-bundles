@@ -25,11 +25,11 @@ The runtimes have separate implementations: `src/DragonBundles/` contains the AS
 
 ### public api surface — net8.0 / net10.0
 
-Only eight types are public — everything else is `internal`:
+Only nine types are public — everything else is `internal`:
 
 - `IBundleConfigurator` — fluent interface for registering bundles (`AddStyleBundle`, `AddScriptBundle`)
 - `BundlingExtensions` — `IServiceCollection.AddBundling(Action<BundlingOptions>?)` and `IApplicationBuilder.UseBundling(Action<IBundleConfigurator>)`
-- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`), which optional tag attributes to emit (`EmitIntegrity`, `EmitDataBundle`), whether script bundles get source maps (`EmitSourceMaps`, #140), `PreserveFileOrder` (net48 only; no effect on ASP.NET Core) and `SourceRoot` (ASP.NET Core only), configured via `AddBundling`
+- `BundlingOptions` — global NUglify minification settings (`ScriptSettings` / `StyleSettings`), which optional tag attributes to emit (`EmitIntegrity`, `EmitDataBundle`), whether script bundles get source maps (`EmitSourceMaps`, #140), whether CDN copies are used (`UseCdn`, #139), `PreserveFileOrder` (net48 only; no effect on ASP.NET Core) and `SourceRoot` (ASP.NET Core only), configured via `AddBundling`
 - `StyleTagHelper` — `<style-bundle name="...">` Razor tag helper (Razor sets its `ViewContext`, used for `PathBase`)
 - `ScriptTagHelper` — `<script-bundle name="...">` Razor tag helper (same)
 - `IBundleUrls` — `Script(name)` / `Style(name)`: a bundle's PathBase-prefixed `?v=` URL and integrity, from the same
@@ -42,6 +42,9 @@ Only eight types are public — everything else is `internal`:
 - `StyleBundleOptions` — per-bundle settings for the `AddStyleBundle(name, configure, files)` overload (a default
   interface member of `IBundleConfigurator`, so existing implementers still compile): `RebaseUrls` and `KeepUrlsIn`
   keep CSS `url()`s as written ([ADR 0013](docs/decisions/0013-keep-css-urls.md)). TFM-neutral, also public on net48.
+- `ScriptBundleOptions` — per-bundle settings for the `AddScriptBundle(name, configure, files)` overload (also a
+  default interface member): `CdnPath`, `CdnFallbackExpression`, `CdnIntegrity`, used when `BundlingOptions.UseCdn` is
+  on ([ADR 0021](docs/decisions/0021-cdn-script-bundles.md)). TFM-neutral, also public on net48.
 
 Both tag helpers throw (`BundleElementName.Require`) when `name` is missing or empty: Razor binds the element without
 it and doesn't enforce `required`. At build time the **DB0001** analyzer (`src/DragonBundles.Analyzers`, netstandard2.0,
@@ -68,7 +71,7 @@ BundleConfigurator : IBundleConfigurator
 ```
 
 TFM-neutral helpers, also compiled into net48 (explicit `Compile Include` in the `.csproj`; they stick to APIs .NET
-Framework has): `BundlingOptions`, `StyleBundleOptions`, `BundleAddress` (path names), `BundleTags` (tag markup), `CssUrlRebaser`,
+Framework has): `BundlingOptions`, `StyleBundleOptions`, `ScriptBundleOptions`, `BundleAddress` (path names), `BundleTags` (tag markup), `CssUrlRebaser`,
 `ScriptMapMinifier` + `DeferredSourceMap`, `SriHash`.
 
 ### request flow — net8.0 / net10.0
@@ -88,12 +91,15 @@ Every public net48 method is a classic `this` extension method, never a member o
 compiled at runtime by an older C# compiler, and a static extension-block member can't be called on `Html` at all
 ([ADR 0001](docs/decisions/0001-net48-public-api-uses-classic-extension-methods.md)). `PublicApiShapeTests` enforces it.
 
-Five types are public:
+Six types are public:
 
 - `BundleCollectionExtensions` — `BundleCollection.AddStyleBundle(name, files...)` and `AddScriptBundle(name, files...)`, plus `ConfigureBundling(Action<BundlingOptions>)` for global settings (mirrors ASP.NET Core's `AddBundling`; options are held per-`BundleCollection` via a `ConditionalWeakTable` and read when each bundle is registered, so set them first). Registers bundles at `~/bundles/css/{name}` / `~/bundles/js/{name}`, or at the name itself when it is a path, with NUglify transforms. `ResolvedFiles(name)`: the files System.Web bundles, in order, app-relative, from the cached bundle response's `Files` during a request (`CachedBundleResponse`, shared with the SRI hash; ADR 0017).
 - `HtmlHelperExtensions` — `@Html.StyleBundle(name)` and `@Html.ScriptBundle(name)`. When optimizations are enabled, hand-builds the bundle tag with `integrity="sha384-..." crossorigin="anonymous" data-bundle="{name}"` (matching the ASP.NET Core tag helpers); when off, falls back to `Styles.Render` / `Scripts.Render` (per-file tags, no SRI).
 - `BundlingOptions` — shared, TFM-neutral minification settings type (also public on net10.0), configured here via `ConfigureBundling`.
 - `StyleBundleOptions` — shared, TFM-neutral per-bundle settings, passed to the `AddStyleBundle(name, configure, files)` overload.
+- `ScriptBundleOptions` — the same for `AddScriptBundle(name, configure, files)`: a CDN copy and fallback. Kept by
+  DragonBundles per `Bundle` (not System.Web's `CdnPath`, which would turn `Scripts.Url` into the CDN URL) and rendered
+  by `HtmlHelperExtensions` through `BundleTags.CdnScript` (ADR 0021).
 - `PreApplicationStartCode` — `Start()`, named by the assembly's `PreApplicationStartMethod`, registers
   `BundleCachingModule`. Public only because ASP.NET requires it; `[EditorBrowsable(Never)]`, like System.Web.Mvc's
   ([ADR 0016](docs/decisions/0016-net48-bundle-responses-are-not-cached-by-the-server.md)).
@@ -158,7 +164,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `BundlingIntegrationTests` — `TestServer`: URLs, content types, minified content, cache headers (immutable only at the current `?v=`), static files passing through.
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
-- `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix.
+- `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix, and the CDN markup (#139).
 - `KeepCssUrlsTests` — `StyleBundleOptions.RebaseUrls` / `KeepUrlsIn` (#123).
 - `SourceRootTests` / `SourceRootResolutionTests` / `SourceFoldersFileProviderTests` — `BundlingOptions.SourceRoot`: reading, the served allow-list, what stays private (#122).
 - `BundleUrlsTests` / `DevelopmentBundleUrlsTests` — `IBundleUrls` under a PathBase: same URL and integrity as the tag

@@ -20,6 +20,34 @@ public class BundleCollectionExtensionsTests
         Assert.NotNull(bundles.GetBundleFor("~/bundles/css/css"));
     }
 
+    // #139, ADR 0021: CDN settings are kept by DragonBundles, not set as System.Web's own CdnPath, so Scripts.Url still
+    // gives the local bundle's URL for the fallback and the SRI hash.
+    [Fact]
+    public void AddScriptBundle_WithACdnPath_KeepsItOutOfSystemWebsCdnPath()
+    {
+        ScriptBundleOptions? registered = null;
+        BundleCollection bundles = MakeBundles().AddScriptBundle("~/bundles/jquery", o =>
+        {
+            o.CdnPath = "https://cdn.example/jquery.min.js";
+            o.CdnFallbackExpression = "window.jQuery";
+            registered = o;
+        }, "~/Scripts/jquery.js");
+        registered!.CdnPath = "changed later";
+
+        Bundle bundle = bundles.GetBundleFor("~/bundles/jquery");
+        Assert.Null(bundle.CdnPath);
+        ScriptBundleOptions? cdn = BundleCollectionExtensions.GetCdn(bundle);
+        Assert.Equal("https://cdn.example/jquery.min.js", cdn?.CdnPath);
+        Assert.Equal("window.jQuery", cdn?.CdnFallbackExpression);
+    }
+
+    [Fact]
+    public void AddScriptBundle_WithAFallbackButNoCdnPath_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            MakeBundles().AddScriptBundle("app", o => o.CdnFallbackExpression = "window.X", "~/Scripts/app.js"));
+    }
+
     // #124: what the live host can't show. LiveSiteTests checks the lists System.Web resolves.
     [Fact]
     public void ResolvedFiles_OutsideARequest_Throws()

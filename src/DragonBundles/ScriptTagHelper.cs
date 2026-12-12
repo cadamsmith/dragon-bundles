@@ -44,7 +44,21 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
         {
             // URL (?v=) and integrity from one build, so they can never disagree across a rebuild.
             (string url, string integrity) = provider.GetTag(name);
-            output.Content.AppendHtml($"{BundleTags.Script(pathBase + url, integrity, name, options)}\n");
+            if (options.UseCdn && provider.FindCdn(name) is { CdnPath: { Length: > 0 } cdnPath } cdn)
+            {
+                // The CDN copy, and the local bundle as its fallback (#139, ADR 0021).
+                (string cdnTag, string? fallback) = BundleTags.CdnScript(cdnPath, cdn.CdnIntegrity ?? string.Empty,
+                    cdn.CdnFallbackExpression ?? string.Empty, pathBase + url, integrity, name, options);
+                output.Content.AppendHtml($"{cdnTag}\n");
+                if (fallback is not null)
+                {
+                    output.Content.AppendHtml($"{fallback}\n");
+                }
+            }
+            else
+            {
+                output.Content.AppendHtml($"{BundleTags.Script(pathBase + url, integrity, name, options)}\n");
+            }
         }
     }
 }

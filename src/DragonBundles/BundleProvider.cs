@@ -291,6 +291,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
         return result;
     }
 
+    /// <summary>The bundle registered under <paramref name="name"/>, or <see langword="null"/>.</summary>
+    protected T? Find(string name) => _bundles.TryGetValue(Key(name), out T? bundle) ? bundle : null;
+
     /// <summary>Every registered bundle, with its resolved source URLs.</summary>
     public IEnumerable<T> Bundles => _bundles.Values;
 

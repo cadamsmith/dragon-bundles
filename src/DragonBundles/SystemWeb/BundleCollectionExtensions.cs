@@ -11,6 +11,11 @@ public static class BundleCollectionExtensions
     // ASP.NET Core). Configure before registering bundles.
     static readonly ConditionalWeakTable<BundleCollection, BundlingOptions> _optionsTable = new();
 
+    static readonly ConditionalWeakTable<Bundle, ScriptBundleOptions> _cdn = new();
+
+    /// <summary>The CDN settings a script bundle was registered with, or <see langword="null"/> (#139).</summary>
+    internal static ScriptBundleOptions? GetCdn(Bundle bundle) => _cdn.TryGetValue(bundle, out ScriptBundleOptions? cdn) ? cdn : null;
+
     // The options configured for a collection; HtmlHelperExtensions reads BundleTable.Bundles' to render tags.
     internal static BundlingOptions GetOptions(BundleCollection bundles) => _optionsTable.GetOrCreateValue(bundles);
 
@@ -78,8 +83,21 @@ public static class BundleCollectionExtensions
     /// that path, with its source map at <c>{path}.map</c>.
     /// </param>
     /// <param name="files">Source file virtual paths (e.g. <c>~/Scripts/app.js</c>).</param>
-    public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name, params string[] files)
+    public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name, params string[] files) =>
+        AddScriptBundle(bundles, name, _ => { }, files);
+
+    /// <summary>Registers a JavaScript bundle with settings of its own, such as a CDN copy to load instead.</summary>
+    /// <param name="bundles">The bundle collection (usually <c>BundleTable.Bundles</c>).</param>
+    /// <param name="name">Bundle name or path, as for the other overload.</param>
+    /// <param name="configure">Sets the bundle's <see cref="ScriptBundleOptions"/>.</param>
+    /// <param name="files">Source file virtual paths (e.g. <c>~/Scripts/app.js</c>).</param>
+    public static BundleCollection AddScriptBundle(this BundleCollection bundles, string name,
+        Action<ScriptBundleOptions> configure, params string[] files)
     {
+        ScriptBundleOptions bundleOptions = new();
+        configure(bundleOptions);
+        bundleOptions.Validate(name);
+
         string virtualPath = Register(name, css: false);
         BundlingOptions options = _optionsTable.GetOrCreateValue(bundles);
         ScriptBundle bundle = new(virtualPath);
@@ -93,6 +111,14 @@ public static class BundleCollectionExtensions
         }
 
         bundles.Add(bundle);
+
+        // Not System.Web's own Bundle.CdnPath: with UseCdn on, Scripts.Url would return the CDN's URL, and the fallback
+        // and the SRI hash need the local bundle's (ADR 0021). HtmlHelperExtensions renders the CDN tags.
+        if (!string.IsNullOrEmpty(bundleOptions.CdnPath))
+        {
+            _cdn.Add(bundle, bundleOptions.Snapshot());
+        }
+
         if (!options.EmitSourceMaps)
         {
             // No map to serve (#140). The shared route may exist for another collection's bundles; it 404s for this

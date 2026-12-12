@@ -19,7 +19,8 @@ public class PublicApiShapeTests
         .ConfigureBundling(_ => { })
         .AddStyleBundle("site", "~/Content/site.css")
         .AddStyleBundle("~/Content/css", o => o.RebaseUrls = false, "~/Content/site.css")
-        .AddScriptBundle("app", "~/Scripts/app.js");
+        .AddScriptBundle("app", "~/Scripts/app.js")
+        .AddScriptBundle("~/bundles/jquery", o => o.CdnPath = "https://cdn.example/jquery.js", "~/Scripts/jquery.js");
     static readonly Func<BundleCollection, IReadOnlyList<string>> _files = bundles => bundles.ResolvedFiles("app");
 
     [Fact]
@@ -40,7 +41,7 @@ public class PublicApiShapeTests
     [InlineData(typeof(BundleCollectionExtensions), nameof(BundleCollectionExtensions.ResolvedFiles), typeof(BundleCollection))]
     public void PublicMethodIsAClassicExtensionMethod(Type type, string name, Type receiver)
     {
-        // Every overload (AddStyleBundle has two since #123).
+        // Every overload (AddStyleBundle has two since #123, AddScriptBundle since #139).
         MethodInfo[] overloads = [.. type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == name)];
 
         Assert.NotEmpty(overloads);

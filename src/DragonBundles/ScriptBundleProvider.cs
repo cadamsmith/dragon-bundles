@@ -9,6 +9,17 @@ sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions optio
     protected override string ConcatenationToken => ";" + Environment.NewLine;
     protected override ScriptBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 
+    /// <summary>Registers a script bundle with its own <see cref="ScriptBundleOptions"/>.</summary>
+    public void Add(string name, ScriptBundleOptions bundleOptions, params string[] files)
+    {
+        bundleOptions.Validate(name);
+        ScriptBundleOptions? cdn = string.IsNullOrEmpty(bundleOptions.CdnPath) ? null : bundleOptions.Snapshot();
+        Add(name, files, (key, sources) => new ScriptBundle(key, sources, cdn));
+    }
+
+    /// <summary>The bundle's CDN settings, or <see langword="null"/> when it has none or no such bundle is registered.</summary>
+    public ScriptBundleOptions? FindCdn(string name) => Find(name)?.Cdn;
+
     protected override (string Content, string SourceMap) BuildContent(ScriptBundle bundle)
     {
         // Map "sources" are written relative to the map (which sits next to the bundle), not root-relative, so devtools
