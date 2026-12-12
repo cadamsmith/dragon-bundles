@@ -101,6 +101,7 @@ Two System.Web behaviours can make the same registration serve different bytes o
 
 - **`.min` files.** In release mode, a listed `lib.js` with a `lib.min.js` next to it is served from `lib.min.js` on
   classic ASP.NET. ASP.NET Core serves the file you list, so list `lib.min.js` explicitly if that's what was served.
+  In Development, the tag helpers still render the readable `lib.js` next to a listed `lib.min.js`, as debug mode did.
 
 The safe order of moves: on the legacy app, list files in the order System.Web served them, list the `.min.js` files it
 substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move to ASP.NET Core with the same
@@ -243,6 +244,9 @@ In **Development**, each source file gets its own tag:
 <link rel="stylesheet" href="/css/base.css" data-bundle="site" />
 <link rel="stylesheet" href="/css/layout.css" data-bundle="site" />
 ```
+
+A listed `x.min.js` or `x.min.css` with an `x.js` or `x.css` next to it gets a tag for the readable file instead. The
+bundle itself is still built from the files you list.
 
 In **Production**, a single minified bundle is rendered with a [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash:
 

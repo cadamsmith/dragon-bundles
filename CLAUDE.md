@@ -79,7 +79,9 @@ Framework has): `BundlingOptions`, `StyleBundleOptions`, `BundleAddress` (path n
 4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
 5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production they call `GetTag(name)`, which returns the `?v={Version}` URL and the integrity from **one** snapshot. Never read URL and integrity from separate snapshots. `UseBundling` sends `immutable` caching only when a request's `?v=` is the current build (`IsCurrentVersion`); otherwise `no-cache`.
 6. Minified content is served in-memory via `BundleFileInfo : IFileInfo` — no files are written to disk.
-7. In Development nothing is published at startup; a request for a bundle URL (from `IBundleUrls`) or its map builds it
+7. In Development the tag helpers render one tag per source file (`GetDevelopmentUrls`), a listed `x.min.js` as the
+   readable `x.js` next to it ([ADR 0020](docs/decisions/0020-development-tags-render-the-readable-file.md)).
+   Nothing is published at startup; a request for a bundle URL (from `IBundleUrls`) or its map builds it
    on the spot (`CurrentBuild`), every time (ADR 0012).
 
 ### public api surface — net48
@@ -154,7 +156,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 
 **net8.0 / net10.0 tests** (root of `tests/DragonBundles.Tests/`):
 - `StyleBundleProviderTests` / `ScriptBundleProviderTests` — provider logic, CSS rebasing, source maps, rebuilds (including mid-write files and snapshot consistency). Tests that write files use a per-test temp directory cleaned up via `IDisposable`.
-- `StyleTagHelperTests` / `ScriptTagHelperTests` / `TagHelperOptionsTests` — tag helper HTML in Development and production, and the `BundlingOptions` they read from DI.
+- `StyleTagHelperTests` / `ScriptTagHelperTests` / `TagHelperOptionsTests` — tag helper HTML in Development (including the readable file for a listed `.min`, #105) and production, and the `BundlingOptions` they read from DI.
 - `BundlingIntegrationTests` — `TestServer`: URLs, content types, minified content, cache headers (immutable only at the current `?v=`), static files passing through.
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).

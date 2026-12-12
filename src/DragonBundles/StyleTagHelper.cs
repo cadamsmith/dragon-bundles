@@ -35,7 +35,7 @@ public sealed class StyleTagHelper(IServiceProvider services, IWebHostEnvironmen
 
         if (env.IsEnvironment(Environments.Development))
         {
-            foreach (string url in provider.GetSourceUrls(name))
+            foreach (string url in provider.GetDevelopmentUrls(name))
             {
                 output.Content.AppendHtml(BundleTags.Link(pathBase + url, string.Empty, name, options));
             }

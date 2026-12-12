@@ -35,7 +35,7 @@ public sealed class ScriptTagHelper(IServiceProvider services, IWebHostEnvironme
 
         if (env.IsEnvironment(Environments.Development))
         {
-            foreach (string url in provider.GetSourceUrls(name))
+            foreach (string url in provider.GetDevelopmentUrls(name))
             {
                 output.Content.AppendHtml(BundleTags.Script(pathBase + url, string.Empty, name, options));
             }
