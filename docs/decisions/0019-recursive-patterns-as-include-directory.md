@@ -22,7 +22,8 @@ and `a-y` has a subfolder `n`.
   `ArgumentException` at registration for anything else containing `/**/`. ASP.NET Core still takes any glob.
 - **Order:** a folder's own files first, then each subfolder in turn, with its own subfolders before the next sibling.
   Names compare ordinal and case-insensitive. ASP.NET Core applies it to every glob (`FolderOrder.Comparer`), and
-  System.Web's ignore list too.
+  leaves out the two ignored suffixes the live host has shown System.Web dropping: `-vsdoc.js` (ADR 0018) and
+  `.intellisense.js` (ADR 0009). Whatever else System.Web's ignore list drops is not pinned.
 - **On net48 the pattern becomes one `Include("folder/pattern")` per folder with a matching file**, in that order
   (`RecursivePattern`), each with the bundle's item transform. System.Web then orders and filters each folder itself.
   Folders are listed through `BundleTable.VirtualPathProvider` at registration.
