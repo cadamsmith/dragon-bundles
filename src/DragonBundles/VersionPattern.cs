@@ -16,9 +16,6 @@ static class VersionPattern
     // starts with a letter (jquery-3.0.0-beta1.js).
     const string _versionExpression = @"(\d+(\s*\.\s*\d+){1,3})(-[a-z][0-9a-z-]*)?";
 
-    // Files System.Web never bundles, whatever matches them (BundleCollection's default ignore list).
-    static readonly string[] _ignoredSuffixes = ["-vsdoc.js", ".intellisense.js"];
-
     public static bool IsVersionPattern(string pattern) => pattern.Contains(Token, StringComparison.Ordinal);
 
     /// <summary>
@@ -50,8 +47,7 @@ static class VersionPattern
             ? [.. Directory.EnumerateFiles(directoryPath)
                 .Select(Path.GetFileName)
                 .OfType<string>()
-                .Where(name => match.IsMatch(name)
-                               && !_ignoredSuffixes.Any(s => name.EndsWith(s, StringComparison.OrdinalIgnoreCase)))
+                .Where(name => match.IsMatch(name) && !FolderOrder.IsIgnored(name))
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .Select(name => directory + name)]
             : [];

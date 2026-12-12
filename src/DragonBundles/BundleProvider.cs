@@ -282,11 +282,15 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
             matcher.AddInclude(pattern.TrimStart('/'));
             PatternMatchingResult matchResult = matcher.Execute(
                 new DirectoryInfoWrapper(new DirectoryInfo(_sourceRootPath)));
+            // In System.Web's order (ADR 0018, ADR 0019), which a culture-sensitive sort of whole paths isn't: names
+            // ordinal and case-insensitive, a folder's own files before its subfolders'.
             result.AddRange(matchResult.Files
-                .OrderBy(f => f.Path)
-                .Select(f => "/" + f.Path.Replace('\\', '/'))
+                .Select(f => f.Path.Replace('\\', '/'))
                 .Where(f => !f.EndsWith(".map", StringComparison.OrdinalIgnoreCase)
-                         && !f.Contains(".min.", StringComparison.OrdinalIgnoreCase)));
+                         && !f.Contains(".min.", StringComparison.OrdinalIgnoreCase)
+                         && !FolderOrder.IsIgnored(f))
+                .Order(FolderOrder.Comparer)
+                .Select(f => "/" + f));
         }
         return result;
     }

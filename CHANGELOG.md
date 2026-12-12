@@ -1,5 +1,19 @@
 # changelog
 
+## unreleased
+
+### added
+- **`IncludeDirectory` with subfolders, on both targets:** `"~/Scripts/app/**/*.js"` serves what
+  `IncludeDirectory("~/Scripts/app", "*.js", true)` did, in the same order: the folder's own files, then each
+  subfolder's. On classic ASP.NET a style bundle's `url()`s are still rebased, which `IncludeDirectory` itself can't do.
+  (#106, ADR 0019)
+
+### changed
+- **ASP.NET Core: glob patterns serve files in System.Web's order**, names compared ordinal and case-insensitive with a
+  folder's own files before its subfolders', and leave out `-vsdoc.js` and `.intellisense.js` files, as System.Web did.
+  A glob whose files sorted differently before serves them in the new order, so its `?v=` and integrity change once.
+  (#106, ADR 0019)
+
 ## 0.8.0 (2026-12-08)
 
 ### added

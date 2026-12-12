@@ -26,3 +26,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0016](0016-net48-bundle-responses-are-not-cached-by-the-server.md) | net48 bundle responses are never cached by the server, and revalidated without `?v=` |
 | [0017](0017-resolved-bundle-files.md) | Each bundle's resolved source files are an API on both targets (`BundleReference.Files`, `ResolvedFiles`), not an endpoint |
 | [0018](0018-system-web-folder-order-and-missing-includes.md) | System.Web serves a folder's files (`*`, `IncludeDirectory`) in ordinal case-insensitive name order, file sets first unless cleared, and skips an `Include` of no file; pinned by live-host probes |
+| [0019](0019-recursive-patterns-as-include-directory.md) | `folder/**/pattern` is `IncludeDirectory` with subfolders on both targets; globs serve files in System.Web's folder order and ignore list |

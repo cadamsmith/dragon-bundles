@@ -63,6 +63,45 @@ public class FolderOrderTests(LiveSiteFixture site)
         Assert.Equal(Files(ByName), Resolved(site.Host, "~/probes/listed-directory"));
     }
 
+    // #106, ADR 0019: a folder's own files, then each subfolder by name (ordinal, case-insensitive) with its own
+    // subfolders before the next. a-y sorts before a_x ('-' < '_'), and B after both, whatever the case.
+    internal static readonly string[] Deep =
+        ["~/Probes/deep/z.js", "~/Probes/deep/a-y/y.js", "~/Probes/deep/a-y/n/n.js", "~/Probes/deep/a_x/x.js", "~/Probes/deep/B/b.js"];
+
+    [Fact]
+    public void IncludeDirectory_WithSubdirectories_ListsEachFolderBeforeTheNext()
+    {
+        site.Host.Get("/");
+
+        Assert.Equal(Deep, Resolved(site.Host, "~/probes/deep"));
+    }
+
+    [Fact]
+    public void ARecursivePattern_ServesWhatIncludeDirectoryServes()
+    {
+        site.Host.Get("/");
+
+        Assert.Null(site.Host.ProbeThrown("~/probes/deep-js"));
+        Assert.Equal(Resolved(site.Host, "~/probes/deep"), Resolved(site.Host, "~/probes/deep-js"));
+    }
+
+    // IncludeDirectory takes no item transform: the pattern is one Include per folder, so a subfolder's url()s are
+    // still rebased.
+    [Fact]
+    public void ARecursiveStylePattern_RebasesEachFilesUrls()
+    {
+        site.Host.Get("/");
+
+        Assert.Null(site.Host.ProbeThrown("~/probes/deep-css"));
+        Assert.Equal(["~/Probes/deep/z.css", "~/Probes/deep/a-y/y.css"], Resolved(site.Host, "~/probes/deep-css"));
+
+        HostResponse bundle = site.Host.Get("/probes/deep-css");
+
+        Assert.Equal(200, bundle.Status);
+        Assert.Contains("deep/a-y/y.png)", bundle.Text);
+        Assert.DoesNotContain("url(y.png)", bundle.Text);
+    }
+
     [Theory]
     [InlineData("~/probes/missing", new[] { _order + "ab.js" })]
     [InlineData("~/probes/missing-version", new string[0])]
