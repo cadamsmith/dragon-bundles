@@ -302,6 +302,28 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
         _bundles.TryGetValue(Key(name), out T? bundle) ? bundle.SourceFiles : [];
 
     /// <summary>
+    /// The URLs Development renders a tag for, one per source file: as listed, except that a listed <c>x.min.js</c>
+    /// (or <c>x.min.css</c>) is rendered as the <c>x.js</c> next to it, when there is one. A <c>BundleConfig</c> that
+    /// listed <c>x.js</c> got <c>x.min.js</c> in Release and <c>x.js</c> in Debug; a registration that lists
+    /// <c>x.min.js</c>, to serve the same bundle in production, still gets the readable file while debugging. Only the
+    /// tags: the bundle itself, and <see cref="FindFiles"/>, keep the listed files (#105, ADR 0020).
+    /// </summary>
+    public IEnumerable<string> GetDevelopmentUrls(string name) => GetSourceUrls(name).Select(Readable);
+
+    string Readable(string sourceUrl)
+    {
+        string minified = $".min.{Extension}";
+        if (!sourceUrl.EndsWith(minified, StringComparison.OrdinalIgnoreCase))
+        {
+            return sourceUrl;
+        }
+
+        // Checked on each render, so an x.js added while the app runs is picked up.
+        string readable = sourceUrl[..^minified.Length] + "." + Extension;
+        return File.Exists(SourcePath(readable)) ? readable : sourceUrl;
+    }
+
+    /// <summary>
     /// The content type for a request this provider serves, or <see langword="null"/>. Needed because a bundle served
     /// at a path (<c>/bundles/jquery</c>) has no file extension to infer it from.
     /// </summary>

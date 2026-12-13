@@ -14,6 +14,11 @@
   A glob whose files sorted differently before serves them in the new order, so its `?v=` and integrity change once.
   (#106, ADR 0019)
 
+- **ASP.NET Core, Development: a listed `x.min.js` renders as the `x.js` next to it**, and `x.min.css` as `x.css`,
+  when that file exists. A registration that lists the `.min` file, to serve the bundle System.Web served in release
+  mode, now gets the readable file while debugging, as the `BundleConfig` did. Only the per-file tags change: the
+  bundle, its `?v=` and `BundleReference.Files` keep the listed files. (#105, ADR 0020)
+
 ## 0.8.0 (2026-12-08)
 
 ### added
