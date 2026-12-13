@@ -18,6 +18,7 @@ attestation run in a reusable workflow, whose path becomes the signer identity i
   creates the GitHub release. Nothing is published unless the attestation succeeded.
 - The GitHub release gets the `.nupkg` and the attestation's Sigstore bundle, `{package}.nupkg.sigstore.json`. The
   `.snupkg` is not attached; it lives on NuGet's symbol server.
+- Releases run only from `main` (an `if` on `tag`), so the signer is always main's `build-package.yml`.
 - `GITHUB_TOKEN` stays read-only apart from `id-token` and `attestations`; tag pushes and the release use the app token.
 - Not `slsa-github-generator`, which reaches Level 3 too: it adds a hash hand-off between jobs, is referenced by tag
   rather than commit SHA, and is checked with `slsa-verifier` instead of `gh attestation verify`. `actions/attest`
