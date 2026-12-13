@@ -28,3 +28,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0018](0018-system-web-folder-order-and-missing-includes.md) | System.Web serves a folder's files (`*`, `IncludeDirectory`) in ordinal case-insensitive name order, file sets first unless cleared, and skips an `Include` of no file; pinned by live-host probes |
 | [0019](0019-recursive-patterns-as-include-directory.md) | `folder/**/pattern` is `IncludeDirectory` with subfolders on both targets; globs serve files in System.Web's folder order and ignore list |
 | [0020](0020-development-tags-render-the-readable-file.md) | ASP.NET Core Development tags render the readable `x.js` next to a listed `x.min.js`; the bundle and `Files` keep the listed file |
+| [0021](0021-cdn-script-bundles.md) | A script bundle's CDN copy and fallback are registration settings (`ScriptBundleOptions`, `UseCdn`), rendered as System.Web did unless the optional attributes are on |

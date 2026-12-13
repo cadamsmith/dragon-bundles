@@ -8,6 +8,12 @@
   subfolder's. On classic ASP.NET a style bundle's `url()`s are still rebased, which `IncludeDirectory` itself can't do.
   (#106, ADR 0019)
 
+- **A script bundle's CDN copy, with the local bundle as its fallback**, as System.Web's `UseCdn`, `CdnPath` and
+  `CdnFallbackExpression` gave it, on both targets: `AddScriptBundle(name, o => { o.CdnPath = ...;
+  o.CdnFallbackExpression = "window.jQuery"; }, files)` with `UseCdn` on in the bundling options. With the tag
+  attributes off, the markup is `Scripts.Render`'s; with them on, the fallback's tag carries the bundle's integrity, and
+  the CDN tag the optional `CdnIntegrity`. (#139, ADR 0021)
+
 ### changed
 - **ASP.NET Core: glob patterns serve files in System.Web's order**, names compared ordinal and case-insensitive with a
   folder's own files before its subfolders', and leave out `-vsdoc.js` and `.intellisense.js` files, as System.Web did.
