@@ -11,14 +11,13 @@ on:
 permissions:
   contents: read
 
+# Pushes and the GitHub release use the app token, so GITHUB_TOKEN only reads. The package is built and attested in
+# build-package.yml, a reusable workflow, for SLSA Build Level 3 provenance (ADR 0022).
 jobs:
-  release:
+  tag:
+    # Only main: the provenance names the build-package.yml of the branch the release ran from.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Pushes and the GitHub release use the app token, so GITHUB_TOKEN only reads. id-token: NuGet OIDC login.
-    permissions:
-      id-token: write
-      contents: read
-
     steps:
       - name: Generate App token
         id: app-token
@@ -31,14 +30,6 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-            11.0.x
 
       - name: Bump version in csproj
         run: |
@@ -53,14 +44,32 @@ jobs:
           git tag -a "v${{ inputs.version }}" -m "Release v${{ inputs.version }}"
           git push origin main --follow-tags
 
-      - name: Restore
-        run: dotnet restore --locked-mode
+  build:
+    needs: tag
+    # Whatever the called workflow's jobs ask for must be granted here.
+    permissions:
+      id-token: write
+      contents: read
+      attestations: write
+    uses: ./.github/workflows/build-package.yml
+    with:
+      ref: v${{ inputs.version }}
+      version: ${{ inputs.version }}
 
-      - name: Build
-        run: dotnet build --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # id-token: NuGet OIDC login.
+    permissions:
+      id-token: write
+      contents: read
 
-      - name: Pack
-        run: dotnet pack src/DragonBundles/DragonBundles.csproj --no-build --configuration Release -p:ContinuousIntegrationBuild=true --output ./artifacts
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ./artifacts
 
       - name: NuGet login (OIDC → temp API key)
         id: nuget-login
@@ -71,7 +80,17 @@ jobs:
       - name: Push to NuGet
         run: dotnet nuget push "./artifacts/*.nupkg" --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+      - name: Generate App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh release create "v${{ inputs.version }}" --generate-notes
+        run: >-
+          gh release create "v${{ inputs.version }}" --repo "${{ github.repository }}" --generate-notes
+          "./artifacts/DragonBundles.${{ inputs.version }}.nupkg"
+          "./artifacts/DragonBundles.${{ inputs.version }}.nupkg.sigstore.json"
