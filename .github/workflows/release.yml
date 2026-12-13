@@ -14,10 +14,12 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # Pushes and the GitHub release use the app token, so GITHUB_TOKEN only reads. id-token: NuGet OIDC login.
+    # Pushes and the GitHub release use the app token, so GITHUB_TOKEN only reads. id-token: NuGet OIDC login and the
+    # Sigstore certificate; attestations: storing the package's build provenance (ADR 0022).
     permissions:
       id-token: write
       contents: read
+      attestations: write
 
     steps:
       - name: Generate App token
@@ -62,6 +64,16 @@ jobs:
       - name: Pack
         run: dotnet pack src/DragonBundles/DragonBundles.csproj --no-build --configuration Release -p:ContinuousIntegrationBuild=true --output ./artifacts
 
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ./artifacts/DragonBundles.${{ inputs.version }}.nupkg
+
+      # Scorecard's Signed-Releases check counts a release only when it has assets, and a .sigstore.json one as signed.
+      - name: Stage the provenance bundle
+        run: cp "${{ steps.attest.outputs.bundle-path }}" "./artifacts/DragonBundles.${{ inputs.version }}.nupkg.sigstore.json"
+
       - name: NuGet login (OIDC → temp API key)
         id: nuget-login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
@@ -74,4 +86,7 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh release create "v${{ inputs.version }}" --generate-notes
+        run: >-
+          gh release create "v${{ inputs.version }}" --generate-notes
+          "./artifacts/DragonBundles.${{ inputs.version }}.nupkg"
+          "./artifacts/DragonBundles.${{ inputs.version }}.nupkg.sigstore.json"

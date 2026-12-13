@@ -29,3 +29,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0019](0019-recursive-patterns-as-include-directory.md) | `folder/**/pattern` is `IncludeDirectory` with subfolders on both targets; globs serve files in System.Web's folder order and ignore list |
 | [0020](0020-development-tags-render-the-readable-file.md) | ASP.NET Core Development tags render the readable `x.js` next to a listed `x.min.js`; the bundle and `Files` keep the listed file |
 | [0021](0021-cdn-script-bundles.md) | A script bundle's CDN copy and fallback are registration settings (`ScriptBundleOptions`, `UseCdn`), rendered as System.Web did unless the optional attributes are on |
+| [0022](0022-signed-release-provenance.md) | Releases attach the `.nupkg` and its Sigstore-signed build provenance from `actions/attest`; `GITHUB_TOKEN` stays read-only |
