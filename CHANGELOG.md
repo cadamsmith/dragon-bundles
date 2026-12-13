@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.9.0 (2026-12-12)
 
 ### added
 - **`IncludeDirectory` with subfolders, on both targets:** `"~/Scripts/app/**/*.js"` serves what
@@ -13,6 +13,11 @@
   o.CdnFallbackExpression = "window.jQuery"; }, files)` with `UseCdn` on in the bundling options. With the tag
   attributes off, the markup is `Scripts.Render`'s; with them on, the fallback's tag carries the bundle's integrity, and
   the CDN tag the optional `CdnIntegrity`. (#139, ADR 0021)
+
+- **Signed build provenance for each release.** The GitHub release carries the `.nupkg` and its SLSA Build Level 3
+  provenance, built and signed by a reusable workflow. Check a downloaded package with
+  `gh attestation verify DragonBundles.0.9.0.nupkg --repo cadamsmith/dragon-bundles --signer-workflow
+  cadamsmith/dragon-bundles/.github/workflows/build-package.yml`. (ADR 0022)
 
 ### changed
 - **ASP.NET Core: glob patterns serve files in System.Web's order**, names compared ordinal and case-insensitive with a
