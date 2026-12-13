@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Web.Optimization;
+using DragonBundles;
 
 namespace Mvc5Site
 {
@@ -37,6 +38,26 @@ namespace Mvc5Site
             });
             Add(bundles, "~/probes/missing", b => b.Include("~/Probes/order/ab.js", "~/Probes/missing.js"));
             Add(bundles, "~/probes/missing-version", b => b.Include("~/Probes/none-{version}.js"));
+
+            // #106, ADR 0019: Probes/deep has sibling subfolders whose names sort differently by ordinal, ordinal
+            // case-insensitive and culture comparison, and a subfolder of its own, so the order IncludeDirectory serves
+            // them in shows. DragonBundles' "folder/**/*.js" registrations stand for that IncludeDirectory, and must
+            // serve the same files in the same order.
+            Add(bundles, "~/probes/deep", b => b.IncludeDirectory("~/Probes/deep", "*.js", true));
+            Try("~/probes/deep-js", () => bundles.AddScriptBundle("~/probes/deep-js", "~/Probes/deep/**/*.js"));
+            Try("~/probes/deep-css", () => bundles.AddStyleBundle("~/probes/deep-css", "~/Probes/deep/**/*.css"));
+        }
+
+        static void Try(string path, Action register)
+        {
+            try
+            {
+                register();
+            }
+            catch (Exception ex)
+            {
+                Thrown[path] = ex.GetType().Name + ": " + ex.Message;
+            }
         }
 
         static void Add(BundleCollection bundles, string path, Func<Bundle, Bundle> include)

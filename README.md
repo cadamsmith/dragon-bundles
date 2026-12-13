@@ -82,8 +82,10 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
 - To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](https://github.com/cadamsmith/dragon-bundles#tag-attributes)).
 
 `{version}` tokens work on both targets and match the same files: `"~/Scripts/jquery-{version}.js"` serves every
-`jquery-x.y.z.js` in `Scripts/` (not `.min`, `-vsdoc` or `.intellisense` files). `IncludeDirectory` is not supported;
-list the files or use a `*` pattern instead.
+`jquery-x.y.z.js` in `Scripts/` (not `.min`, `-vsdoc` or `.intellisense` files). So do `*` patterns, in the order
+System.Web served a folder's files. `IncludeDirectory("~/Scripts/app", "*.js", true)` is written
+`"~/Scripts/app/**/*.js"`: the folder's own files, then each subfolder's, by name. Without subfolders, it is
+`"~/Scripts/app/*.js"`.
 
 Two System.Web behaviours can make the same registration serve different bytes on the two targets:
 
@@ -101,6 +103,7 @@ Two System.Web behaviours can make the same registration serve different bytes o
 
 - **`.min` files.** In release mode, a listed `lib.js` with a `lib.min.js` next to it is served from `lib.min.js` on
   classic ASP.NET. ASP.NET Core serves the file you list, so list `lib.min.js` explicitly if that's what was served.
+  In Development, the tag helpers still render the readable `lib.js` next to a listed `lib.min.js`, as debug mode did.
 
 The safe order of moves: on the legacy app, list files in the order System.Web served them, list the `.min.js` files it
 substituted, turn on `PreserveFileOrder`, and check nothing changed. Then move to ASP.NET Core with the same
@@ -245,6 +248,9 @@ In **Development**, each source file gets its own tag:
 <link rel="stylesheet" href="/css/layout.css" data-bundle="site" />
 ```
 
+A listed `x.min.js` or `x.min.css` with an `x.js` or `x.css` next to it gets a tag for the readable file instead. The
+bundle itself is still built from the files you list.
+
 In **Production**, a single minified bundle is rendered with a [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hash:
 
 ```html
@@ -299,6 +305,9 @@ Source file paths accept glob patterns:
 ```csharp
 bundles.AddStyleBundle("site", "/css/**/*.css");
 ```
+
+Matches come in System.Web's order: a folder's own files, then each subfolder's, names compared ordinal and
+case-insensitive. `-vsdoc.js`, `.intellisense.js`, `.min.` and `.map` files are left out.
 
 Outside Development, a missing source file throws `FileNotFoundException` at startup. In Development, files aren't
 read at startup, so a missing one shows up as a 404 for its per-file tag.

@@ -67,7 +67,7 @@ public static class BundleCollectionExtensions
         // One transform for every file: it decides per file, including each file a wildcard or {version} matched
         // (ADR 0013). System.Web resolves those lazily, so KeepUrlsIn can't be checked against them here.
         RebaseCssUrlTransform rebase = new(bundle.Path, bundleOptions.RebasesUrlsIn());
-        foreach (string file in files)
+        foreach (string file in Sources(name, files))
         {
             bundle.Include(file, rebase);
         }
@@ -105,7 +105,7 @@ public static class BundleCollectionExtensions
         bundle.Transforms.Clear();
         string mapKey = BundleAddress.IsPath(name) ? virtualPath : name;
         bundle.Transforms.Add(new NUglifyScriptTransform(mapKey, options.ScriptSettings, options.EmitSourceMaps));
-        foreach (string file in files)
+        foreach (string file in Sources(name, files))
         {
             bundle.Include(file);
         }
@@ -178,6 +178,13 @@ public static class BundleCollectionExtensions
 
         return style ?? script ?? throw UnknownBundle(name);
     }
+
+    // A "folder/**/*.js" pattern, as ASP.NET Core writes IncludeDirectory with subfolders, becomes one Include per
+    // folder (#106, ADR 0019); anything else goes to System.Web as written.
+    static IEnumerable<string> Sources(string name, string[] files) =>
+        files.SelectMany(f => RecursivePattern.IsRecursive(f)
+            ? RecursivePattern.Expand(name, f, BundleTable.VirtualPathProvider)
+            : [f]);
 
     static InvalidOperationException UnknownBundle(string name) =>
         new($"No bundle named '{name}' is registered. Register it with AddStyleBundle or AddScriptBundle.");

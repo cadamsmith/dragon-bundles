@@ -43,6 +43,19 @@ public class StyleTagHelperTests : IDisposable
         return output;
     }
 
+    // #105, ADR 0020.
+    [Fact]
+    public void Process_InDevelopment_RendersTheReadableFile_NextToAListedMinFile()
+    {
+        WriteCssFile("/css/lib.css", "a { color: red; }");
+        WriteCssFile("/css/lib.min.css", "a{color:red}");
+
+        string? html = MakeTagHelper(Environments.Development, "site", "/css/lib.min.css").Content.GetContent();
+
+        Assert.Contains("href=\"/css/lib.css\"", html);
+        Assert.DoesNotContain("lib.min.css", html);
+    }
+
     [Fact]
     public void Process_InDevelopment_RendersIndividualLinkTags()
     {

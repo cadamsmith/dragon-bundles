@@ -116,6 +116,39 @@ public class ScriptTagHelperTests : IDisposable
         Assert.DoesNotContain(".min.js", html);
     }
 
+    // #105, ADR 0020: a registration lists x.min.js to serve System.Web's Release bundle; Development still renders the
+    // readable x.js, as the BundleConfig's Debug mode did.
+    [Fact]
+    public void Process_InDevelopment_RendersTheReadableFile_NextToAListedMinFile()
+    {
+        WriteJsFile("/js/lib.js", "var lib = 1;");
+        WriteJsFile("/js/lib.min.js", "var lib=1;");
+        WriteJsFile("/js/only.min.js", "var o=1;");
+
+        string? html = MakeTagHelper(Environments.Development, "app", "/js/lib.min.js", "/js/only.min.js").Content.GetContent();
+
+        Assert.Contains("src=\"/js/lib.js\"", html);
+        Assert.DoesNotContain("/js/lib.min.js", html);
+        Assert.Contains("src=\"/js/only.min.js\"", html);
+    }
+
+    [Fact]
+    public void Process_InProduction_BundlesTheListedMinFile()
+    {
+        WriteJsFile("/js/lib.js", "var readable = 1;");
+        WriteJsFile("/js/lib.min.js", "var minified=1;");
+        IWebHostEnvironment env = Substitute.For<IWebHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+        env.WebRootPath.Returns(_webRoot);
+        ScriptBundleProvider provider = new(env, new BundlingOptions());
+
+        provider.Add("app", "/js/lib.min.js");
+
+        Assert.Equal(["~/js/lib.min.js"], provider.FindFiles("app"));
+        using StreamReader reader = new(provider.GetFileInfo("/bundles/js/app.min.js").CreateReadStream());
+        Assert.Contains("minified", reader.ReadToEnd(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Process_InProduction_RendersSingleBundleTag()
     {

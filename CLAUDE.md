@@ -78,11 +78,13 @@ Framework has): `BundlingOptions`, `StyleBundleOptions`, `ScriptBundleOptions`, 
 
 1. `AddBundling()` registers `StyleBundleProvider` and `ScriptBundleProvider` as singletons, sharing one `BundleSourceRoot`: the web root, or `BundlingOptions.SourceRoot` ([ADR 0014](docs/decisions/0014-bundle-source-root.md)). Sources are read, globbed, version-matched and watched there.
 2. `UseBundling(configure)` runs the configure action (populating the providers), then calls `UseStaticFiles` with a `CompositeFileProvider` that layers the two bundle providers over `WebRootFileProvider`, a `BundleContentTypeProvider` (path-named bundles have no extension), and an `OnPrepareResponse` that sets the cache headers. With a `SourceRoot`, a `SourceFoldersFileProvider` comes last: it serves from that root only the top-level folders bundle sources live in and their CSS `url()`s point into, never `..` paths or directory listings.
-3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing` and `BundleConfig` `{version}` tokens via `VersionPattern` (System.Web's expression and ignore list; net48 leaves the token to System.Web) ([ADR 0009](docs/decisions/0009-version-tokens-match-system-web.md)), then in non-Development environments builds the bundle (`BuildContent()`) and publishes it as one immutable `BundleBuild` snapshot (content, source map, 8-char SHA-256 `Version`, `sha384-` `Integrity`, last-modified), swapped in with a single `Volatile.Write`. Missing source files throw `FileNotFoundException`.
+3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing`, in System.Web's folder order and ignore list (`FolderOrder`; `folder/**/*.js` is `IncludeDirectory` with subfolders, [ADR 0019](docs/decisions/0019-recursive-patterns-as-include-directory.md)), and `BundleConfig` `{version}` tokens via `VersionPattern` (System.Web's expression and ignore list; net48 leaves the token to System.Web) ([ADR 0009](docs/decisions/0009-version-tokens-match-system-web.md)), then in non-Development environments builds the bundle (`BuildContent()`) and publishes it as one immutable `BundleBuild` snapshot (content, source map, 8-char SHA-256 `Version`, `sha384-` `Integrity`, last-modified), swapped in with a single `Volatile.Write`. Missing source files throw `FileNotFoundException`.
 4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
 5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production they call `GetTag(name)`, which returns the `?v={Version}` URL and the integrity from **one** snapshot. Never read URL and integrity from separate snapshots. `UseBundling` sends `immutable` caching only when a request's `?v=` is the current build (`IsCurrentVersion`); otherwise `no-cache`.
 6. Minified content is served in-memory via `BundleFileInfo : IFileInfo` — no files are written to disk.
-7. In Development nothing is published at startup; a request for a bundle URL (from `IBundleUrls`) or its map builds it
+7. In Development the tag helpers render one tag per source file (`GetDevelopmentUrls`), a listed `x.min.js` as the
+   readable `x.js` next to it ([ADR 0020](docs/decisions/0020-development-tags-render-the-readable-file.md)).
+   Nothing is published at startup; a request for a bundle URL (from `IBundleUrls`) or its map builds it
    on the spot (`CurrentBuild`), every time (ADR 0012).
 
 ### public api surface — net48
@@ -107,6 +109,7 @@ Six types are public:
 Internal types:
 
 - `ListedOrderOrderer : IBundleOrderer` — pass-through orderer used when `BundlingOptions.PreserveFileOrder` is on, bypassing `BundleCollection.FileSetOrderList` so net48 bundles in the listed order like ASP.NET Core ([ADR 0008](docs/decisions/0008-preserve-file-order.md)). Off by default. Note that System.Web also substitutes `x.min.js` for a listed `x.js` in release mode; that is documented, not changed.
+- `RecursivePattern` — a `folder/**/pattern` source becomes one `Include(folder/pattern)` per folder with a match, in `IncludeDirectory`'s order, so each keeps the bundle's item transform (ADR 0019)
 - `NUglifyStyleTransform : IBundleTransform` — replaces WebGrease's `CssMinify`
 - `NUglifyScriptTransform : IBundleTransform` — replaces WebGrease's `JsMinify`; also generates the JS source map (see below)
 - `RebaseCssUrlTransform : IItemTransform` — per-file CSS `url()` rewriting via the shared `CssUrlRebaser` (replaces System.Web's `CssRewriteUrlTransform`); passes a file through unchanged when its bundle keeps its urls (`StyleBundleOptions`)
@@ -160,7 +163,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 
 **net8.0 / net10.0 tests** (root of `tests/DragonBundles.Tests/`):
 - `StyleBundleProviderTests` / `ScriptBundleProviderTests` — provider logic, CSS rebasing, source maps, rebuilds (including mid-write files and snapshot consistency). Tests that write files use a per-test temp directory cleaned up via `IDisposable`.
-- `StyleTagHelperTests` / `ScriptTagHelperTests` / `TagHelperOptionsTests` — tag helper HTML in Development and production, and the `BundlingOptions` they read from DI.
+- `StyleTagHelperTests` / `ScriptTagHelperTests` / `TagHelperOptionsTests` — tag helper HTML in Development (including the readable file for a listed `.min`, #105) and production, and the `BundlingOptions` they read from DI.
 - `BundlingIntegrationTests` — `TestServer`: URLs, content types, minified content, cache headers (immutable only at the current `?v=`), static files passing through.
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
@@ -172,6 +175,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
   DB0001 from a real `dotnet build` of a throwaway Razor project (#120).
 - `ScriptMapMinifierTests` / `SriHashTests` — the shared helpers both TFMs use.
+- `FolderOrderTests` — globs over `samples/Mvc5Site/Probes` resolve in the order the live host measured System.Web serving (#106).
 - `SampleParityTests` — `samples/CoreSite/wwwroot` holds the same files as `samples/Mvc5Site`.
 
 **net48 tests** (`tests/DragonBundles.Tests/SystemWeb/`):
@@ -181,8 +185,9 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `SourceMapServingTests` — the source-map handler (serve/404) and route registration, including from parallel callers.
 - `HtmlHelperExtensionsTests` — the default tag shapes, and that plain tags equal System.Web.Optimization's `DefaultTagFormat`.
 - `RebaseCssUrlTransformTests` — bundle-relative CSS urls.
+- `RecursivePatternTests` — the `folder/**/pattern` shapes net48 refuses (#106).
 - `PublicApiShapeTests` — calls each public helper through an instance (compile-time proof) and checks by reflection that every public method is a classic extension method.
-- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing and kept urls, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `FolderOrderTests` and `FileSetsClearedTests` (System.Web's own folder order and missing includes, from plain bundles in `samples/Mvc5Site/Probes`; ADR 0018), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
+- `LiveHost/` — `samples/Mvc5Site` on the real System.Web pipeline, in-process (`LiveSiteFixture`, `InProcessHost`): `LiveSiteTests` (tags, SRI against served bytes, CSS rebasing and kept urls, source maps, path bundles, file order, `.min` substitution, `{version}` tokens), `FolderOrderTests` and `FileSetsClearedTests` (System.Web's own folder order, subfolders included, and missing includes, from plain bundles in `samples/Mvc5Site/Probes`, and the DragonBundles `**` registrations that must match them; ADR 0018, ADR 0019), `RenderCostTests` (one build per bundle across renders), and on throwaway copies (`SiteCopyFixture`) `DebugModeTests` and `HotReloadTests`.
 
 net48 tests compile on Mac but only run on Windows. CI runs them on a `windows-latest` GitHub Actions runner, then
 precompiles the views of `samples/Mvc5Site` with `aspnet_compiler` (`eng/precompile-mvc5-sample.ps1`). The layers and

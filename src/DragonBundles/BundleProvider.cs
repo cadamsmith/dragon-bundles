@@ -282,11 +282,15 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
             matcher.AddInclude(pattern.TrimStart('/'));
             PatternMatchingResult matchResult = matcher.Execute(
                 new DirectoryInfoWrapper(new DirectoryInfo(_sourceRootPath)));
+            // In System.Web's order (ADR 0018, ADR 0019), which a culture-sensitive sort of whole paths isn't: names
+            // ordinal and case-insensitive, a folder's own files before its subfolders'.
             result.AddRange(matchResult.Files
-                .OrderBy(f => f.Path)
-                .Select(f => "/" + f.Path.Replace('\\', '/'))
+                .Select(f => f.Path.Replace('\\', '/'))
                 .Where(f => !f.EndsWith(".map", StringComparison.OrdinalIgnoreCase)
-                         && !f.Contains(".min.", StringComparison.OrdinalIgnoreCase)));
+                         && !f.Contains(".min.", StringComparison.OrdinalIgnoreCase)
+                         && !FolderOrder.IsIgnored(f))
+                .Order(FolderOrder.Comparer)
+                .Select(f => "/" + f));
         }
         return result;
     }
@@ -299,6 +303,28 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
 
     public List<string> GetSourceUrls(string name) =>
         _bundles.TryGetValue(Key(name), out T? bundle) ? bundle.SourceFiles : [];
+
+    /// <summary>
+    /// The URLs Development renders a tag for, one per source file: as listed, except that a listed <c>x.min.js</c>
+    /// (or <c>x.min.css</c>) is rendered as the <c>x.js</c> next to it, when there is one. A <c>BundleConfig</c> that
+    /// listed <c>x.js</c> got <c>x.min.js</c> in Release and <c>x.js</c> in Debug; a registration that lists
+    /// <c>x.min.js</c>, to serve the same bundle in production, still gets the readable file while debugging. Only the
+    /// tags: the bundle itself, and <see cref="FindFiles"/>, keep the listed files (#105, ADR 0020).
+    /// </summary>
+    public IEnumerable<string> GetDevelopmentUrls(string name) => GetSourceUrls(name).Select(Readable);
+
+    string Readable(string sourceUrl)
+    {
+        string minified = $".min.{Extension}";
+        if (!sourceUrl.EndsWith(minified, StringComparison.OrdinalIgnoreCase))
+        {
+            return sourceUrl;
+        }
+
+        // Checked on each render, so an x.js added while the app runs is picked up.
+        string readable = sourceUrl[..^minified.Length] + "." + Extension;
+        return File.Exists(SourcePath(readable)) ? readable : sourceUrl;
+    }
 
     /// <summary>
     /// The content type for a request this provider serves, or <see langword="null"/>. Needed because a bundle served
