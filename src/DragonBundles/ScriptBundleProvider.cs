@@ -6,7 +6,7 @@ sealed class ScriptBundleProvider(IWebHostEnvironment env, BundlingOptions optio
 {
     protected override string ContentType => "text/javascript; charset=utf-8";
     protected override string Extension => "js";
-    protected override string ConcatenationToken => ";" + Environment.NewLine;
+    protected override string ConcatenationToken => ScriptMapMinifier.Separator;
     protected override ScriptBundle Create(string name, List<string> sourceFiles) => new(name, sourceFiles);
 
     /// <summary>Registers a script bundle with its own <see cref="ScriptBundleOptions"/>.</summary>
