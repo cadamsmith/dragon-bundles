@@ -124,6 +124,8 @@ Internal types:
 
 Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 
+A file NUglify reports errors in is served as written, never as the code NUglify recovered, and reported: `ParseFailure` and its log message on ASP.NET Core, a `ParseErrorComment` before the file on net48 ([ADR 0023](docs/decisions/0023-unparsed-files-are-served-unminified.md)).
+
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
@@ -174,6 +176,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
   helper, served bytes, Development builds on demand (#121).
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
   DB0001 from a real `dotnet build` of a throwaway Razor project (#120).
+- `UnparsedFileTests` — sources NUglify can't parse: served as written, logged (ADR 0023).
 - `ScriptMapMinifierTests` / `SriHashTests` — the shared helpers both TFMs use.
 - `FolderOrderTests` — globs over `samples/Mvc5Site/Probes` resolve in the order the live host measured System.Web serving (#106).
 - `SampleParityTests` — `samples/CoreSite/wwwroot` holds the same files as `samples/Mvc5Site`.

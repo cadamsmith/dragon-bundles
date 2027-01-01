@@ -28,8 +28,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     protected virtual string ConcatenationToken => Environment.NewLine;
     protected abstract T Create(string name, List<string> sourceFiles);
 
-    /// <summary>Reads, concatenates and minifies the bundle's sources. Returns the content and its source map (or empty).</summary>
-    protected abstract (string Content, string SourceMap) BuildContent(T bundle);
+    /// <summary>Reads, concatenates and minifies the bundle's sources. Returns the content and its source map (or empty).
+    /// A file NUglify can't parse goes in unminified and is added to <paramref name="failures"/> (ADR 0023).</summary>
+    protected abstract (string Content, string SourceMap) BuildContent(T bundle, List<ParseFailure> failures);
 
     /// <summary>How long a source file must go unchanged before a rebuild reads it. Internal so tests can shorten it.</summary>
     internal TimeSpan RebuildDelay { get; set; } = TimeSpan.FromMilliseconds(100);
@@ -70,8 +71,10 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     // Builds the bundle and publishes the result in one reference assignment.
     void Publish(T bundle)
     {
-        (string content, string sourceMap) = BuildContent(bundle);
+        List<ParseFailure> failures = [];
+        (string content, string sourceMap) = BuildContent(bundle, failures);
         bundle.Build = BundleBuild.From(content, sourceMap);
+        logger.Report(bundle.Name, failures);
     }
 
     void WatchBundle(T bundle)
@@ -129,11 +132,13 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
                 // read) and non-empty. Otherwise a write was in progress: keep serving the previous build and try
                 // again shortly. A source that is still empty after every attempt is taken as really empty.
                 string before = SourceFingerprint(bundle);
-                (string content, string sourceMap) = BuildContent(bundle);
+                List<ParseFailure> failures = [];
+                (string content, string sourceMap) = BuildContent(bundle, failures);
                 bool settled = before == SourceFingerprint(bundle) && (!AnySourceEmpty(bundle) || lastAttempt);
                 if (settled)
                 {
                     bundle.Build = BundleBuild.From(content, sourceMap);
+                    logger.Report(bundle.Name, failures); // only for a published build, not a half-written file's
                     _rebuildAttempts[bundle.Name] = 0;
                     return;
                 }
@@ -216,7 +221,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
             return bundle.Build;
         }
 
-        (string content, string sourceMap) = BuildContent(bundle);
+        List<ParseFailure> failures = [];
+        (string content, string sourceMap) = BuildContent(bundle, failures);
+        logger.Report(bundle.Name, failures);
         return BundleBuild.From(content, sourceMap);
     }
 

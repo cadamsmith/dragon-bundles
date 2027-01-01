@@ -64,4 +64,28 @@ public class ScriptMapMinifierTests
         Assert.Null(map);
         Assert.DoesNotContain("sourceMappingURL", content);
     }
+
+    // ADR 0023: the files around one that doesn't parse come out, and map, as if it were pre-minified.
+    [Fact]
+    public void AFileThatDoesNotParse_PassesThrough_WithTheMapAligned()
+    {
+        const string broken = "function a( {\n  return 1 + ;\n}";
+        const string good = "function beta(x) { return x * 2; }";
+
+        List<int> reported = [];
+        (string content, string? map) = ScriptMapMinifier.Minify(
+            "app.min.js", [("~/a.js", good), ("~/broken.js", broken), ("~/b.js", good)], new CodeSettings(), ";\n", emitSourceMap: true,
+            (index, errors) =>
+            {
+                Assert.NotEmpty(errors);
+                reported.Add(index);
+                return "/* note\n*/\n";
+            });
+        (string expected, string? expectedMap) =
+            Minify(("~/a.js", good), ("~/broken.min.js", "/* note\n*/\n" + broken), ("~/b.js", good));
+
+        Assert.Equal([1], reported);
+        Assert.Equal(expected, content);
+        Assert.Equal(expectedMap, map);
+    }
 }

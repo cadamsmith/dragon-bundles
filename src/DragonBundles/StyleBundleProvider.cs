@@ -31,14 +31,25 @@ sealed class StyleBundleProvider(
         });
     }
 
-    protected override (string Content, string SourceMap) BuildContent(StyleBundle bundle)
+    protected override (string Content, string SourceMap) BuildContent(StyleBundle bundle, List<ParseFailure> failures)
     {
         string content = string.Join(ConcatenationToken, bundle.SourceFiles.Select(f =>
         {
             string source = Rebase(bundle, f, ReadSourceFile(bundle.Name, f));
-            return f.EndsWith(".min.css", StringComparison.OrdinalIgnoreCase)
-                ? source
-                : Uglify.Css(source, options.StyleSettings).Code;
+            if (f.EndsWith(".min.css", StringComparison.OrdinalIgnoreCase))
+            {
+                return source;
+            }
+
+            // NUglify drops what it can't parse, which a browser might have understood: serve the file as written.
+            UglifyResult result = Uglify.Css(source, options.StyleSettings);
+            if (!result.HasErrors)
+            {
+                return result.Code;
+            }
+
+            failures.Add(new ParseFailure(f, [.. result.Errors.Where(e => e.IsError)]));
+            return source;
         }));
         return (content, string.Empty);
     }
