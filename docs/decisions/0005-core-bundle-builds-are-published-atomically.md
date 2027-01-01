@@ -29,6 +29,10 @@ had three problems with that path (#82):
   gives one rebuild. A build is published only if every source's size and write time are the same before and after
   the read, and none is empty. Otherwise it retries after another delay, up to 20 attempts. A source still empty after
   every attempt is taken as really empty. Until a build is published, the previous one keeps being served.
+- **An unreadable source never stops the app.** A rebuild runs on a timer thread, where an escaped exception ends the
+  process. A source that can't be read, whether locked or missing (`IOException`) or denied by its permissions
+  (`UnauthorizedAccessException`, added 2027-01-01), is retried the same way. After the last attempt the error is
+  logged and the previous build stays until the next change.
 
 ## Consequences
 
