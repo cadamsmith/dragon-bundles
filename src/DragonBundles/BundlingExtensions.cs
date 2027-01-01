@@ -38,6 +38,8 @@ public static class BundlingExtensions
         BundleSourceRoot sourceRoot = app.ApplicationServices.GetRequiredService<BundleSourceRoot>();
 
         configure(new BundleConfigurator(styles, scripts));
+        WarnAboutIgnoredImports(
+            styles, sourceRoot, app.ApplicationServices.GetService<ILogger<StyleBundleProvider>>() ?? NullLogger<StyleBundleProvider>.Instance);
 
         // Sources read from outside the web root (BundlingOptions.SourceRoot) are served too, but only the folders the
         // bundles need, after wwwroot, so a file moved there wins (ADR 0014).
@@ -77,6 +79,22 @@ public static class BundlingExtensions
         });
 
         return app;
+    }
+
+    // In Development too, where each file has its own tag and its @import still works: that's where it is best noticed.
+    static void WarnAboutIgnoredImports(StyleBundleProvider styles, BundleSourceRoot root, ILogger logger)
+    {
+        foreach (StyleBundle bundle in styles.Bundles)
+        {
+            IEnumerable<(string, string)> files = bundle.SourceFiles
+                .Select(url => (Url: url, Path: Path.Combine(root.Path, url.TrimStart('/'))))
+                .Where(f => File.Exists(f.Path))
+                .Select(f => (f.Url, File.ReadAllText(f.Path)));
+            foreach (string source in CssImports.Ignored(files))
+            {
+                logger.ImportIgnored(bundle.Name, source);
+            }
+        }
     }
 
     // What a page that uses the bundles requests from the source root: every source file, and every file a style

@@ -129,7 +129,7 @@ A file NUglify reports errors in is served as written, never as the code NUglify
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
-CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
+CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references (and `@import "x.css"`) are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
 JS files are separated by a `;` on a line of its own (`ScriptMapMinifier.Separator`, both TFMs) to guard against ASI hazards at file boundaries. The line break before it matters: a `.min.js` can end in a `//` comment, which would swallow the `;`.
 
@@ -170,6 +170,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
 - `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix, and the CDN markup (#139).
+- `CssImportsTests` — the warning for an `@import` bundling turns off, and `@import "x.css"` rebasing (ADR 0007).
 - `KeepCssUrlsTests` — `StyleBundleOptions.RebaseUrls` / `KeepUrlsIn` (#123).
 - `SourceRootTests` / `SourceRootResolutionTests` / `SourceFoldersFileProviderTests` — `BundlingOptions.SourceRoot`: reading, the served allow-list, what stays private (#122).
 - `BundleUrlsTests` / `DevelopmentBundleUrlsTests` — `IBundleUrls` under a PathBase: same URL and integrity as the tag

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace DragonBundles;
 
 /// <summary>
-/// Rewrites relative CSS <c>url()</c>s so they still point at the same files once the stylesheet is served from the
+/// Rewrites relative CSS <c>url()</c>s, and <c>@import "x.css"</c>, so they still point at the same files once the stylesheet is served from the
 /// bundle's URL. TFM-neutral: both targets use it, so they emit the same CSS (ADR 0007).
 /// </summary>
 /// <remarks>
@@ -19,6 +19,10 @@ static class CssUrlRebaser
 {
     static readonly Regex _url = new(@"url\(\s*(['""]?)([^'""\)\s]+)\1\s*\)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    // @import "x.css": a url without url(). The url() form is matched above.
+    static readonly Regex _import = new(@"(@import\s*)(['""])([^'""\r\n]+)\2",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     /// <param name="css">The stylesheet's text.</param>
     /// <param name="sourceUrl">Where the stylesheet lives, root-relative (<c>/Content/css/site.css</c>).</param>
     /// <param name="bundleUrl">Where the bundle is served, root-relative, without <c>?v=</c> (<c>/bundles/css/site</c>).</param>
@@ -26,24 +30,30 @@ static class CssUrlRebaser
     {
         string sourceDirectory = sourceUrl.Substring(0, sourceUrl.LastIndexOf('/') + 1);
         string bundleDirectory = bundleUrl.Substring(0, bundleUrl.LastIndexOf('/') + 1);
-        return _url.Replace(css, m =>
+        string rebased = _url.Replace(css, m =>
         {
             string quote = m.Groups[1].Value;
             string url = m.Groups[2].Value;
             return "url(" + quote + RebaseUrl(url, sourceDirectory, bundleDirectory) + quote + ")";
         });
+        return _import.Replace(rebased, m =>
+        {
+            string quote = m.Groups[2].Value;
+            return m.Groups[1].Value + quote + RebaseUrl(m.Groups[3].Value, sourceDirectory, bundleDirectory) + quote;
+        });
     }
 
     /// <summary>
-    /// The root-relative files the stylesheet's relative <c>url()</c>s point at, without query or fragment:
+    /// The root-relative files the stylesheet's relative <c>url()</c>s and <c>@import</c>s point at, without query or fragment:
     /// <c>url(../fonts/a.woff?#iefix)</c> in <c>/Content/site.css</c> is <c>/fonts/a.woff</c>.
     /// </summary>
     public static IEnumerable<string> RelativeTargets(string css, string sourceUrl)
     {
         string sourceDirectory = sourceUrl.Substring(0, sourceUrl.LastIndexOf('/') + 1);
-        foreach (Match m in _url.Matches(css))
+        IEnumerable<string> urls = _url.Matches(css).Cast<Match>().Select(m => m.Groups[2].Value)
+            .Concat(_import.Matches(css).Cast<Match>().Select(m => m.Groups[3].Value));
+        foreach (string url in urls)
         {
-            string url = m.Groups[2].Value;
             if (url.Length == 0 || url.StartsWith("/", StringComparison.Ordinal) || url.StartsWith("#", StringComparison.Ordinal)
                 || url.IndexOf(':') >= 0)
             {
