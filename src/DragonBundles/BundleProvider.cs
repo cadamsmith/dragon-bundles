@@ -3,7 +3,8 @@ namespace DragonBundles;
 /// <param name="env">The host environment (Development or not).</param>
 /// <param name="sourceRoot">Where sources are read from: the web root, or <see cref="BundlingOptions.SourceRoot"/>.</param>
 /// <param name="bundleDirectory">The URL folder plain-named bundles are served from.</param>
-abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourceRoot, string bundleDirectory)
+/// <param name="logger">Where problems with a bundle's sources are reported.</param>
+abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourceRoot, string bundleDirectory, ILogger logger)
     : IFileProvider, IDisposable where T : Bundle
 {
     // Rebuilds wait for source files to settle: a change event can arrive while the editor or deploy tool is
@@ -137,15 +138,17 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
                     return;
                 }
             }
-            catch (IOException) when (!lastAttempt)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Source file locked or mid-replace; retry below.
-            }
-            catch (IOException)
-            {
-                // Out of attempts: keep the previous build until the next change.
-                _rebuildAttempts[bundle.Name] = 0;
-                return;
+                // Source file locked, mid-replace, or its permissions not set yet (UnauthorizedAccessException, which is
+                // not an IOException). This runs on a timer thread, so an exception that escaped would end the process.
+                if (lastAttempt)
+                {
+                    // Out of attempts: keep the previous build until the next change.
+                    logger.RebuildAbandoned(e, bundle.Name, _maxRebuildAttempts);
+                    _rebuildAttempts[bundle.Name] = 0;
+                    return;
+                }
             }
 
             _rebuildAttempts[bundle.Name] = attempt + 1;

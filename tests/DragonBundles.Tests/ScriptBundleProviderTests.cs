@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NUglify.JavaScript;
 
@@ -716,6 +717,54 @@ public class ScriptBundleProviderTests : IDisposable
         }
 
         Assert.StartsWith("var v=2", latest);
+    }
+
+    // A deploy can leave a file without read permission for a moment. Reading it throws UnauthorizedAccessException, not an
+    // IOException; from the rebuild's timer thread that ended the process.
+    [Fact]
+    public async Task Rebuild_WhenASourceIsUnreadable_KeepsThePreviousBuild_LogsIt_AndRecovers()
+    {
+        // Windows has no Unix file modes, and root reads any file.
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+        {
+            return;
+        }
+
+        WriteJsFile("/js/app.js", "var v = 1;");
+        using PhysicalFileProvider fileProvider = new(_webRoot);
+        IWebHostEnvironment env = Substitute.For<IWebHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+        env.WebRootPath.Returns(_webRoot);
+        env.WebRootFileProvider.Returns(fileProvider);
+
+        RecordingLogger<ScriptBundleProvider> logger = new();
+        using ScriptBundleProvider provider = new(env, new BundlingOptions(), logger: logger) { RebuildDelay = TimeSpan.FromMilliseconds(20) };
+        provider.Add("app", "/js/app.js");
+
+        string path = Path.Combine(_webRoot, "js", "app.js");
+        File.SetUnixFileMode(path, UnixFileMode.UserWrite);
+        WriteJsFile("/js/app.js", "var v = 2;");
+
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 20 && logger.Entries.IsEmpty)
+        {
+            Assert.StartsWith("var v=1", Read(provider.GetFileInfo("/bundles/js/app.min.js")), StringComparison.Ordinal);
+            await Task.Delay(20);
+        }
+
+        Assert.Contains(logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("'app'", StringComparison.Ordinal));
+
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        WriteJsFile("/js/app.js", "var v = 3;");
+        string latest = string.Empty;
+        sw.Restart();
+        while (sw.Elapsed.TotalSeconds < 20 && !latest.StartsWith("var v=3", StringComparison.Ordinal))
+        {
+            await Task.Delay(20);
+            latest = Read(provider.GetFileInfo("/bundles/js/app.min.js"));
+        }
+
+        Assert.StartsWith("var v=3", latest, StringComparison.Ordinal);
     }
 
     [Fact]
