@@ -67,7 +67,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NUglify" Version="1.24.2" />
+    <PackageReference Include="NUglify" Version="1.24.4" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
     <!--
       SourceLink 11 lists System.IO.Hashing as a package dependency, but its MSBuild tasks load their own copy (tools/).
