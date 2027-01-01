@@ -87,7 +87,7 @@ public class ScriptMapMinifierTests
 
         List<int> reported = [];
         (string content, string? map) = ScriptMapMinifier.Minify(
-            "app.min.js", [("~/a.js", good), ("~/broken.js", broken), ("~/b.js", good)], new CodeSettings(), ";\n", emitSourceMap: true,
+            "app.min.js", [("~/a.js", good), ("~/broken.js", broken), ("~/b.js", good)], new CodeSettings(), ScriptMapMinifier.Separator, emitSourceMap: true,
             (index, errors) =>
             {
                 Assert.NotEmpty(errors);
