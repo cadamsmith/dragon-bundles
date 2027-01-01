@@ -19,6 +19,9 @@ static class ScriptMapMinifier
     /// <remarks>
     /// With <c>emitSourceMap</c> <see langword="false"/> (<c>BundlingOptions.EmitSourceMaps</c> off, #140): the same
     /// minified files, joined the same way, with no map and no comment, so the original sources aren't published.
+    /// A file NUglify can't parse goes in as written, like a pre-minified one: what NUglify makes of it can be broken
+    /// where the source wasn't (ADR 0023). <c>onUnparsed</c> gets its index and the errors, and returns text to put before
+    /// it, or an empty string.
     /// </remarks>
     /// <returns>
     /// The minified bundle content — with a trailing <c>//# sourceMappingURL={bundleFileName}.map</c>
@@ -30,8 +33,37 @@ static class ScriptMapMinifier
         IReadOnlyList<(string SourceUrl, string Content)> files,
         CodeSettings settings,
         string concatenationToken,
-        bool emitSourceMap = true)
+        bool emitSourceMap = true,
+        Func<int, IReadOnlyList<UglifyError>, string>? onUnparsed = null)
     {
+        // Minifying records mappings as it goes, and a failed file's can't be taken back, so start over without it.
+        // Each pass rules out one more file; a bundle whose files all parse, nearly every one, takes one pass.
+        Dictionary<int, string> unparsed = [];
+        while (true)
+        {
+            if (TryMinify(bundleFileName, files, settings, concatenationToken, emitSourceMap, unparsed, out (int Index, UglifyError[] Errors) failed)
+                is { } bundle)
+            {
+                return bundle;
+            }
+
+            unparsed[failed.Index] = onUnparsed?.Invoke(failed.Index, failed.Errors) ?? string.Empty;
+        }
+    }
+
+    // unparsed: the files to pass through as written, by index, each with the text to put before it.
+    // Returns null, and the file, when another one doesn't parse.
+    static (string Content, string? Map)? TryMinify(
+        string bundleFileName,
+        IReadOnlyList<(string SourceUrl, string Content)> files,
+        CodeSettings settings,
+        string concatenationToken,
+        bool emitSourceMap,
+        Dictionary<int, string> unparsed,
+        out (int Index, UglifyError[] Errors) failed)
+    {
+        failed = default;
+
         // bundleFileName is the bundle's last URL segment (BundleAddress.ScriptFileName): "app.min.js", or
         // "jquery" for a bundle served at a path. The map sits next to it, and the comment is relative to it.
         string mapFileName = $"{bundleFileName}.map";
@@ -54,16 +86,30 @@ static class ScriptMapMinifier
             string sourceUrl = files[i].SourceUrl;
             string content = files[i].Content;
 
-            if (sourceUrl.EndsWith(".min.js", StringComparison.OrdinalIgnoreCase))
+            bool isUnparsed = unparsed.TryGetValue(i, out string? prefix);
+            if (isUnparsed)
             {
-                // Pre-minified: pass through verbatim (no mappings), but keep the map's output
+                output.Append(prefix);
+                NotifyNewLines(sourceMap, prefix!);
+            }
+
+            if (isUnparsed || sourceUrl.EndsWith(".min.js", StringComparison.OrdinalIgnoreCase))
+            {
+                // Pre-minified, or not parsed: pass through verbatim (no mappings), but keep the map's output
                 // line counter aligned by notifying it of every newline we append.
                 output.Append(content);
                 NotifyNewLines(sourceMap, content);
             }
             else
             {
-                output.Append(Uglify.Js(content, sourceUrl, mapSettings).Code);
+                UglifyResult minified = Uglify.Js(content, sourceUrl, mapSettings);
+                if (minified.HasErrors)
+                {
+                    failed = (i, [.. minified.Errors.Where(e => e.IsError)]);
+                    return null;
+                }
+
+                output.Append(minified.Code);
                 hasMappings = true;
             }
 

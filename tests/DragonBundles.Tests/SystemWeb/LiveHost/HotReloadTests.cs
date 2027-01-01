@@ -57,4 +57,38 @@ public class HotReloadTests(EditableSiteFixture site) : IClassFixture<EditableSi
         Assert.Contains("after-an-edit", bundle.Text);
         Assert.Equal(after.Groups["sri"].Value, SriHash.Compute(bundle.Body));
     }
+
+    static readonly Regex _dragon = new("src=\"(?<url>/bundles/dragon\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\"");
+    static readonly Regex _styles = new("href=\"(?<url>/Content/styles\\?v=[^\"]+)\" integrity=\"(?<sri>sha384-[^\"]+)\"");
+
+    // ADR 0023: a file NUglify can't parse is served as written, after a comment, and the bundle's other files are minified.
+    [Fact]
+    public async Task ASyntaxError_ServesTheFileUnminified_WithAComment()
+    {
+        const string js = "function broken( { return 1 + ; }";
+        const string css = ".odd { color: red; margin: ; }";
+        File.WriteAllText(Path.Combine(site.SitePath, "Scripts", "dragon-1.9.0.js"), js);
+        File.AppendAllText(Path.Combine(site.SitePath, "Content", "css", "base.css"), "\n" + css);
+
+        await AssertServed(_dragon, js);
+        await AssertServed(_styles, css);
+    }
+
+    async Task AssertServed(Regex tag, string source)
+    {
+        Mvc5Site.Testing.HostResponse? bundle = null;
+        Match match = Match.Empty;
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.Elapsed < TimeSpan.FromSeconds(20) && bundle?.Text.Contains(source) != true)
+        {
+            await Task.Delay(200);
+            match = tag.Match(site.Host.Get("/").Text);
+            Assert.True(match.Success);
+            bundle = site.Host.Get(match.Groups["url"].Value);
+        }
+
+        Assert.Contains(source, bundle!.Text);
+        Assert.Contains("/* DragonBundles: /", bundle.Text);
+        Assert.Equal(match.Groups["sri"].Value, SriHash.Compute(bundle.Body));
+    }
 }

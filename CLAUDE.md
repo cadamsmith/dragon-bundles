@@ -127,6 +127,8 @@ Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
+A file NUglify reports errors in is served as written, never as the code NUglify recovered, and reported: `ParseFailure` and its log message on ASP.NET Core, a `ParseErrorComment` before the file on net48 ([ADR 0023](docs/decisions/0023-unparsed-files-are-served-unminified.md)).
+
 CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
 JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
@@ -174,6 +176,7 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
   helper, served bytes, Development builds on demand (#121).
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
   DB0001 from a real `dotnet build` of a throwaway Razor project (#120).
+- `UnparsedFileTests` — sources NUglify can't parse: served as written, logged (ADR 0023).
 - `ScriptMapMinifierTests` / `SriHashTests` — the shared helpers both TFMs use.
 - `FolderOrderTests` — globs over `samples/Mvc5Site/Probes` resolve in the order the live host measured System.Web serving (#106).
 - `SampleParityTests` — `samples/CoreSite/wwwroot` holds the same files as `samples/Mvc5Site`.
