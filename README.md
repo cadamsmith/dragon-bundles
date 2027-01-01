@@ -77,7 +77,7 @@ bundles.Add(new StyleBundle("~/Content/css").Include("~/Content/bootstrap.css", 
   `/bundles/css/site.min.css` on ASP.NET Core, `/bundles/css/site` on classic ASP.NET.
 - Source files can be written as `BundleConfig` writes them (`~/Scripts/app.js`) on both targets. On ASP.NET Core they
   are read from `wwwroot`: move `Scripts/` and `Content/` there with the same folder names, or leave them where they
-  are for now with `o.SourceRoot = "."` (see [source root](https://github.com/cadamsmith/dragon-bundles#source-root)).
+  are for now with `o.SourceRoot = "."` (see [source root](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/source-root.md)).
 - Only the registration and rendering calls change. Pages, other sites and tests that request the bundle URLs keep
   working.
 - To keep the markup identical too, turn off the extra tag attributes (see [tag attributes](https://github.com/cadamsmith/dragon-bundles#tag-attributes)).
@@ -319,25 +319,9 @@ read at startup, so a missing one shows up as a 404 for its per-file tag.
 
 ### source root
 
-Sources are read from `wwwroot` by default. An app that still has its legacy `Scripts/` and `Content/` at the project
-root can read them from there:
-
-```csharp
-builder.Services.AddBundling(o => o.SourceRoot = ".");   // relative to the content root, or absolute
-```
-
-`UseBundling` then also serves, after `wwwroot`, the top-level folders of that root the bundles need: the ones their
-source files are in (Development renders a tag per file) and the ones their CSS `url()`s point into, such as `fonts/`.
-Nothing else under it is served, so `appsettings.json`, views and code stay private. `dotnet publish` only copies
-`wwwroot`, so include the folders:
-
-```xml
-<ItemGroup>
-  <Content Include="Scripts\**;Content\**;fonts\**" CopyToPublishDirectory="PreserveNewest" />
-</ItemGroup>
-```
-
-Moving the folders to `wwwroot` later, and dropping the option, changes no URL. Classic ASP.NET ignores `SourceRoot`.
+Sources are read from `wwwroot` by default. An app whose legacy `Scripts/` and `Content/` are still at the project root can
+bundle them from there with `o.SourceRoot = "."`; see [source root](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/source-root.md) for what is then served, and what
+`dotnet publish` needs.
 
 ### configuring minification
 
@@ -381,33 +365,8 @@ With both off, tags are exactly what `@Styles.Render` / `@Scripts.Render` emit
 
 ## cdn copies
 
-A script bundle can name a copy on a CDN, as System.Web's `new ScriptBundle(path, cdnPath)` did, and a script
-expression that is falsy when that copy didn't load:
-
-```csharp
-// ASP.NET Core
-builder.Services.AddBundling(o => o.UseCdn = true);
-app.UseBundling(bundles => bundles.AddScriptBundle("~/bundles/jquery", o =>
-{
-    o.CdnPath = "https://code.jquery.com/jquery-3.7.1.min.js";
-    o.CdnFallbackExpression = "window.jQuery";
-    o.CdnIntegrity = "sha384-...";   // optional: the hash the CDN publishes
-}, "~/Scripts/jquery-3.7.1.min.js"));
-
-// classic ASP.NET: the same overload on BundleTable.Bundles, with ConfigureBundling(o => o.UseCdn = true)
-```
-
-Outside Development (with optimizations on, on classic ASP.NET), the tag loads the CDN copy, then the local bundle if
-the expression is falsy:
-
-```html
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script>(window.jQuery)||document.write('<script src="/bundles/jquery?v=..."><\/script>');</script>
-```
-
-That is `Scripts.Render`'s markup with the tag attributes off. With them on, the CDN tag carries `CdnIntegrity` and the
-local tag the bundle's own `integrity`. In Development, the local files are rendered. Without `UseCdn`, the CDN path is
-ignored, as System.Web ignored it.
+A script bundle can load a CDN copy first and fall back to the local bundle, as System.Web's `UseCdn` did; see
+[cdn copies](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/cdn-copies.md).
 
 ## source maps
 
@@ -432,16 +391,5 @@ unchanged, but its bytes, and so its `?v=` and `integrity`, change once.
 
 ## verifying a package
 
-Each [GitHub release](https://github.com/cadamsmith/dragon-bundles/releases) carries the `.nupkg` and its SLSA Build
-Level 3 provenance, built and signed by [`build-package.yml`](.github/workflows/build-package.yml)
-([ADR 0022](docs/decisions/0022-signed-release-provenance.md)). Check a package downloaded from the release with the
-GitHub CLI:
-
-```bash
-gh attestation verify DragonBundles.0.9.0.nupkg --repo cadamsmith/dragon-bundles \
-  --signer-workflow cadamsmith/dragon-bundles/.github/workflows/build-package.yml
-```
-
-The copy on nuget.org won't pass this check: nuget.org adds its own repository signature, `.signature.p7s`, which
-changes the file's hash. NuGet verifies that signature when it installs a package, and `dotnet nuget verify --all
-DragonBundles.0.9.0.nupkg` checks it by hand. Apart from `.signature.p7s`, the two copies have the same contents.
+Each GitHub release carries the `.nupkg` with its signed build provenance; see
+[verifying a package](https://github.com/cadamsmith/dragon-bundles/blob/main/docs/verifying-a-package.md).

@@ -1,5 +1,33 @@
 # changelog
 
+## 0.9.1 (2027-01-01)
+
+### fixed
+- **ASP.NET Core: an unreadable source file no longer stops the app.** When a watched file changed and couldn't be read
+  for lack of permission, as a deploy can leave it for a moment, the exception ended the process. The rebuild now tries
+  again, keeps serving the previous build, and logs an error if the file stays unreadable. (ADR 0005)
+
+- **A source file NUglify can't parse is served as written, and reported**, on both targets. It used to be served as
+  whatever NUglify recovered from it, which could be broken where the source wasn't, without a word. ASP.NET Core logs
+  an error with the bundle, the file, the line and the reason; classic ASP.NET puts the errors in a comment before the
+  file. (ADR 0023)
+
+- **The `;` between script files is no longer swallowed by a comment.** A `.min.js` that ends in
+  `//# sourceMappingURL=...` with no line break made it part of the comment, and a next file starting with `(` could then
+  fail with "is not a function".
+
+- **`@import "x.css"` is rebased** like `@import url(x.css)`, so it reaches the same file from the bundle's URL. (ADR 0007)
+
+### added
+- **ASP.NET Core: a warning at startup for an `@import` that bundling turns off**, because files with CSS rules come
+  before it. (ADR 0007)
+
+### changed
+- **Each script bundle of more than one file gets a new `?v=` and integrity once**, because the `;` between files is now
+  on a line of its own.
+- NUglify 1.24.2 (was 1.24.1), now the minimum on every target. It fixes four denial-of-service advisories in its
+  parsers: GHSA-xmgc-98m5-7vmj, GHSA-f9f9-x7c2-v569, GHSA-mhq9-xcjj-f2fg and GHSA-2xjv-8xqc-fjh7.
+
 ## 0.9.0 (2026-12-12)
 
 ### added
