@@ -6,7 +6,7 @@ namespace DragonBundles;
 sealed class NUglifyScriptTransform(string bundleName, CodeSettings? settings = null, bool emitSourceMap = true) : IBundleTransform
 {
     // Match the ASP.NET Core target's ASI-safe token so both runtimes concatenate identically.
-    static readonly string _concatenationToken = ";" + Environment.NewLine;
+    static readonly string _concatenationToken = ScriptMapMinifier.Separator;
 
     readonly CodeSettings _settings = settings ?? new CodeSettings();
 

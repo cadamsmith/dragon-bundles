@@ -85,8 +85,7 @@ public class ScriptBundleProviderTests : IDisposable
         using Stream stream = fileInfo.CreateReadStream();
         string content = new StreamReader(stream).ReadToEnd();
 
-        Assert.Contains("a=1;", content);
-        Assert.DoesNotContain("a=1(", content);
+        Assert.Contains($"a=1{Environment.NewLine};{Environment.NewLine}(", content);
     }
 
     [Fact]
