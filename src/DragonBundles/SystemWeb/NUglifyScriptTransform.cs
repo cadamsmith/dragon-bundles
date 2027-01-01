@@ -6,7 +6,7 @@ namespace DragonBundles;
 sealed class NUglifyScriptTransform(string bundleName, CodeSettings? settings = null, bool emitSourceMap = true) : IBundleTransform
 {
     // Match the ASP.NET Core target's ASI-safe token so both runtimes concatenate identically.
-    static readonly string _concatenationToken = ";" + Environment.NewLine;
+    static readonly string _concatenationToken = ScriptMapMinifier.Separator;
 
     readonly CodeSettings _settings = settings ?? new CodeSettings();
 
@@ -20,12 +20,16 @@ sealed class NUglifyScriptTransform(string bundleName, CodeSettings? settings = 
         {
             // No per-file information available (e.g. a unit test that sets Content directly with
             // no Files). Minify the already-concatenated content; there is nothing to map.
-            response.Content = Uglify.Js(response.Content, _settings).Code;
+            UglifyResult result = Uglify.Js(response.Content, _settings);
+            response.Content = result.HasErrors
+                ? ParseErrorComment.For(null, result.Errors) + response.Content
+                : result.Code;
         }
         else
         {
             (string content, string? map) =
-                ScriptMapMinifier.Minify(BundleAddress.ScriptFileName(bundleName), files, _settings, _concatenationToken, emitSourceMap);
+                ScriptMapMinifier.Minify(BundleAddress.ScriptFileName(bundleName), files, _settings, _concatenationToken, emitSourceMap,
+                    (index, errors) => ParseErrorComment.For(files[index].Item1, errors));
 
             response.Content = content;
             if (map is not null)

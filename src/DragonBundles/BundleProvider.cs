@@ -3,7 +3,8 @@ namespace DragonBundles;
 /// <param name="env">The host environment (Development or not).</param>
 /// <param name="sourceRoot">Where sources are read from: the web root, or <see cref="BundlingOptions.SourceRoot"/>.</param>
 /// <param name="bundleDirectory">The URL folder plain-named bundles are served from.</param>
-abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourceRoot, string bundleDirectory)
+/// <param name="logger">Where problems with a bundle's sources are reported.</param>
+abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourceRoot, string bundleDirectory, ILogger logger)
     : IFileProvider, IDisposable where T : Bundle
 {
     // Rebuilds wait for source files to settle: a change event can arrive while the editor or deploy tool is
@@ -27,8 +28,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     protected virtual string ConcatenationToken => Environment.NewLine;
     protected abstract T Create(string name, List<string> sourceFiles);
 
-    /// <summary>Reads, concatenates and minifies the bundle's sources. Returns the content and its source map (or empty).</summary>
-    protected abstract (string Content, string SourceMap) BuildContent(T bundle);
+    /// <summary>Reads, concatenates and minifies the bundle's sources. Returns the content and its source map (or empty).
+    /// A file NUglify can't parse goes in unminified and is added to <paramref name="failures"/> (ADR 0023).</summary>
+    protected abstract (string Content, string SourceMap) BuildContent(T bundle, List<ParseFailure> failures);
 
     /// <summary>How long a source file must go unchanged before a rebuild reads it. Internal so tests can shorten it.</summary>
     internal TimeSpan RebuildDelay { get; set; } = TimeSpan.FromMilliseconds(100);
@@ -69,8 +71,10 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
     // Builds the bundle and publishes the result in one reference assignment.
     void Publish(T bundle)
     {
-        (string content, string sourceMap) = BuildContent(bundle);
+        List<ParseFailure> failures = [];
+        (string content, string sourceMap) = BuildContent(bundle, failures);
         bundle.Build = BundleBuild.From(content, sourceMap);
+        logger.Report(bundle.Name, failures);
     }
 
     void WatchBundle(T bundle)
@@ -128,24 +132,28 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
                 // read) and non-empty. Otherwise a write was in progress: keep serving the previous build and try
                 // again shortly. A source that is still empty after every attempt is taken as really empty.
                 string before = SourceFingerprint(bundle);
-                (string content, string sourceMap) = BuildContent(bundle);
+                List<ParseFailure> failures = [];
+                (string content, string sourceMap) = BuildContent(bundle, failures);
                 bool settled = before == SourceFingerprint(bundle) && (!AnySourceEmpty(bundle) || lastAttempt);
                 if (settled)
                 {
                     bundle.Build = BundleBuild.From(content, sourceMap);
+                    logger.Report(bundle.Name, failures); // only for a published build, not a half-written file's
                     _rebuildAttempts[bundle.Name] = 0;
                     return;
                 }
             }
-            catch (IOException) when (!lastAttempt)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Source file locked or mid-replace; retry below.
-            }
-            catch (IOException)
-            {
-                // Out of attempts: keep the previous build until the next change.
-                _rebuildAttempts[bundle.Name] = 0;
-                return;
+                // Source file locked, mid-replace, or its permissions not set yet (UnauthorizedAccessException, which is
+                // not an IOException). This runs on a timer thread, so an exception that escaped would end the process.
+                if (lastAttempt)
+                {
+                    // Out of attempts: keep the previous build until the next change.
+                    logger.RebuildAbandoned(e, bundle.Name, _maxRebuildAttempts);
+                    _rebuildAttempts[bundle.Name] = 0;
+                    return;
+                }
             }
 
             _rebuildAttempts[bundle.Name] = attempt + 1;
@@ -213,7 +221,9 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
             return bundle.Build;
         }
 
-        (string content, string sourceMap) = BuildContent(bundle);
+        List<ParseFailure> failures = [];
+        (string content, string sourceMap) = BuildContent(bundle, failures);
+        logger.Report(bundle.Name, failures);
         return BundleBuild.From(content, sourceMap);
     }
 

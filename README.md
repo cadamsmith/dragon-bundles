@@ -270,6 +270,10 @@ finish being written, and a page always gets a URL and integrity hash from the s
 
 Relative `url()` references in CSS files are rewritten relative to the bundle's URL before minification, so stylesheets from different directories compose correctly, including when the app runs under a virtual directory or `UsePathBase`. The tag helpers also prefix the request's `PathBase`.
 
+A browser ignores an `@import` that comes after any other CSS rule, so in a bundle it only works in the files before the
+first rule. On ASP.NET Core, a warning at startup names a file whose `@import` is lost that way. List the imported
+stylesheet in the bundle instead.
+
 To serve a stylesheet's `url()`s exactly as written instead, as System.Web did for a file included without
 `CssRewriteUrlTransform`, set it per bundle or per file (same API on classic ASP.NET):
 
