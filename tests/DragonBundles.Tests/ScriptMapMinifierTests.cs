@@ -9,7 +9,7 @@ namespace DragonBundles.Tests;
 public class ScriptMapMinifierTests
 {
     static (string Content, string? Map) Minify(params (string, string)[] files) =>
-        ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n");
+        ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ScriptMapMinifier.Separator);
 
     [Fact]
     public void AppendsSourceMappingUrlComment_WhenMinified()
@@ -27,8 +27,8 @@ public class ScriptMapMinifierTests
         (string, string)[] files =
             [("~/a.js", "function alpha(name) { return 'hi ' + name; }"), ("~/b.js", "var b = 2;"), ("~/lib.min.js", "var c=3;")];
 
-        (string mapped, _) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n");
-        (string unmapped, string? map) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ";\n", emitSourceMap: false);
+        (string mapped, _) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ScriptMapMinifier.Separator);
+        (string unmapped, string? map) = ScriptMapMinifier.Minify("app.min.js", files, new CodeSettings(), ScriptMapMinifier.Separator, emitSourceMap: false);
 
         Assert.Null(map);
         Assert.Equal(mapped[..mapped.LastIndexOf("//# sourceMappingURL=", StringComparison.Ordinal)].TrimEnd(), unmapped);
@@ -54,6 +54,19 @@ public class ScriptMapMinifierTests
         (string content, _) = Minify(("~/lib.min.js", preMinified));
 
         Assert.Contains(preMinified, content);
+    }
+
+    // A .min.js often ends in a source map comment with no line break. On the same line, the `;` was part of it, and the
+    // next file's "(" called the library's value.
+    [Fact]
+    public void AFileEndingInAComment_IsStillSeparatedFromTheNext()
+    {
+        (string content, _) = Minify(
+            ("~/lib.min.js", "var lib=function(){return function(){}}()\n//# sourceMappingURL=lib.min.js.map"),
+            ("~/next.min.js", "(function(){})()"));
+
+        string[] lines = content.Split(["\r\n", "\n"], StringSplitOptions.None);
+        Assert.Equal(["var lib=function(){return function(){}}()", "//# sourceMappingURL=lib.min.js.map", ";", "(function(){})()"], lines);
     }
 
     [Fact]

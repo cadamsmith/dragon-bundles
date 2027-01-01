@@ -14,6 +14,13 @@ namespace DragonBundles;
 static class ScriptMapMinifier
 {
     /// <summary>
+    /// What both targets put between a bundle's files. The <c>;</c> keeps a file that starts with <c>(</c> from being a
+    /// call on the previous file's last value. It gets a line of its own: after a <c>.min.js</c> that ends in
+    /// <c>//# sourceMappingURL=...</c> with no line break, it would be part of that comment.
+    /// </summary>
+    public static readonly string Separator = Environment.NewLine + ";" + Environment.NewLine;
+
+    /// <summary>
     /// Minifies <paramref name="files"/> (in order) into one bundle.
     /// </summary>
     /// <remarks>

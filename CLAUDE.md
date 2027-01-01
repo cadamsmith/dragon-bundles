@@ -131,7 +131,7 @@ A file NUglify reports errors in is served as written, never as the code NUglify
 
 CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
-JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
+JS files are separated by a `;` on a line of its own (`ScriptMapMinifier.Separator`, both TFMs) to guard against ASI hazards at file boundaries. The line break before it matters: a `.min.js` can end in a `//` comment, which would swallow the `;`.
 
 ### JS source maps
 
