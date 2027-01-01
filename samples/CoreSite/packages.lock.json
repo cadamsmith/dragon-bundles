@@ -4,13 +4,13 @@
     "net10.0": {
       "NUglify": {
         "type": "Transitive",
-        "resolved": "1.24.1",
-        "contentHash": "UR+WxvuIB+1dZ1no6zvT1elYPcR49cdApswHtctnzbWQZl7gprHxkBTvhYGMQfPNwHYTNR4B9dOgpqgUfKiLTw=="
+        "resolved": "1.24.2",
+        "contentHash": "ghiKHVEXG2aUlxDNj+t8cLonCuUfRj+dqcRa3PLIyM4LfQNKPsz0T+5hWwmkGudMfsfGd2JDSkvCN2qGEfwMrg=="
       },
       "dragonbundles": {
         "type": "Project",
         "dependencies": {
-          "NUglify": "[1.24.1, )"
+          "NUglify": "[1.24.2, )"
         }
       }
     }

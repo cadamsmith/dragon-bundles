@@ -50,9 +50,9 @@
       },
       "NUglify": {
         "type": "Direct",
-        "requested": "[1.24.1, )",
-        "resolved": "1.24.1",
-        "contentHash": "UR+WxvuIB+1dZ1no6zvT1elYPcR49cdApswHtctnzbWQZl7gprHxkBTvhYGMQfPNwHYTNR4B9dOgpqgUfKiLTw=="
+        "requested": "[1.24.2, )",
+        "resolved": "1.24.2",
+        "contentHash": "ghiKHVEXG2aUlxDNj+t8cLonCuUfRj+dqcRa3PLIyM4LfQNKPsz0T+5hWwmkGudMfsfGd2JDSkvCN2qGEfwMrg=="
       },
       "System.IO.Hashing": {
         "type": "Direct",
@@ -155,9 +155,9 @@
       },
       "NUglify": {
         "type": "Direct",
-        "requested": "[1.24.1, )",
-        "resolved": "1.24.1",
-        "contentHash": "UR+WxvuIB+1dZ1no6zvT1elYPcR49cdApswHtctnzbWQZl7gprHxkBTvhYGMQfPNwHYTNR4B9dOgpqgUfKiLTw=="
+        "requested": "[1.24.2, )",
+        "resolved": "1.24.2",
+        "contentHash": "ghiKHVEXG2aUlxDNj+t8cLonCuUfRj+dqcRa3PLIyM4LfQNKPsz0T+5hWwmkGudMfsfGd2JDSkvCN2qGEfwMrg=="
       },
       "System.IO.Hashing": {
         "type": "Direct",
@@ -193,9 +193,9 @@
       },
       "NUglify": {
         "type": "Direct",
-        "requested": "[1.24.1, )",
-        "resolved": "1.24.1",
-        "contentHash": "UR+WxvuIB+1dZ1no6zvT1elYPcR49cdApswHtctnzbWQZl7gprHxkBTvhYGMQfPNwHYTNR4B9dOgpqgUfKiLTw=="
+        "requested": "[1.24.2, )",
+        "resolved": "1.24.2",
+        "contentHash": "ghiKHVEXG2aUlxDNj+t8cLonCuUfRj+dqcRa3PLIyM4LfQNKPsz0T+5hWwmkGudMfsfGd2JDSkvCN2qGEfwMrg=="
       },
       "System.IO.Hashing": {
         "type": "Direct",
