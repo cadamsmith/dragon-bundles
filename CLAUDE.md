@@ -79,7 +79,7 @@ Framework has): `BundlingOptions`, `StyleBundleOptions`, `ScriptBundleOptions`, 
 1. `AddBundling()` registers `StyleBundleProvider` and `ScriptBundleProvider` as singletons, sharing one `BundleSourceRoot`: the web root, or `BundlingOptions.SourceRoot` ([ADR 0014](docs/decisions/0014-bundle-source-root.md)). Sources are read, globbed, version-matched and watched there.
 2. `UseBundling(configure)` runs the configure action (populating the providers), then calls `UseStaticFiles` with a `CompositeFileProvider` that layers the two bundle providers over `WebRootFileProvider`, a `BundleContentTypeProvider` (path-named bundles have no extension), and an `OnPrepareResponse` that sets the cache headers. With a `SourceRoot`, a `SourceFoldersFileProvider` comes last: it serves from that root only the top-level folders bundle sources live in and their CSS `url()`s point into, never `..` paths or directory listings.
 3. At startup, `BundleProvider<T>.Add()` resolves glob patterns via `Microsoft.Extensions.FileSystemGlobbing`, in System.Web's folder order and ignore list (`FolderOrder`; `folder/**/*.js` is `IncludeDirectory` with subfolders, [ADR 0019](docs/decisions/0019-recursive-patterns-as-include-directory.md)), and `BundleConfig` `{version}` tokens via `VersionPattern` (System.Web's expression and ignore list; net48 leaves the token to System.Web) ([ADR 0009](docs/decisions/0009-version-tokens-match-system-web.md)), then in non-Development environments builds the bundle (`BuildContent()`) and publishes it as one immutable `BundleBuild` snapshot (content, source map, 8-char SHA-256 `Version`, `sha384-` `Integrity`, last-modified), swapped in with a single `Volatile.Write`. Missing source files throw `FileNotFoundException`.
-4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
+4. In non-Development environments, `WatchBundle()` registers `IChangeToken` watchers on each source file. Changes are debounced (`RebuildDelay`, 100 ms). A rebuild publishes only if the sources were stable (same size and write time before and after the read) and non-empty; otherwise it retries, keeping the previous build served meanwhile, and logs an error when it runs out of attempts on a file it can't read ([ADR 0005](docs/decisions/0005-core-bundle-builds-are-published-atomically.md)).
 5. Tag helpers use `Environments.Development` (not a custom string) to detect environment. In production they call `GetTag(name)`, which returns the `?v={Version}` URL and the integrity from **one** snapshot. Never read URL and integrity from separate snapshots. `UseBundling` sends `immutable` caching only when a request's `?v=` is the current build (`IsCurrentVersion`); otherwise `no-cache`.
 6. Minified content is served in-memory via `BundleFileInfo : IFileInfo` — no files are written to disk.
 7. In Development the tag helpers render one tag per source file (`GetDevelopmentUrls`), a listed `x.min.js` as the
@@ -124,12 +124,14 @@ Internal types:
 
 Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 
+A file NUglify reports errors in is served as written, never as the code NUglify recovered, and reported: `ParseFailure` and its log message on ASP.NET Core, a `ParseErrorComment` before the file on net48 ([ADR 0023](docs/decisions/0023-unparsed-files-are-served-unminified.md)).
+
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
 
-CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
+CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references (and `@import "x.css"`) are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
-JS files are separated by `";" + Environment.NewLine` before concatenation (`ScriptBundleProvider.ConcatenationToken`) to guard against ASI hazards at file boundaries.
+JS files are separated by a `;` on a line of its own (`ScriptMapMinifier.Separator`, both TFMs) to guard against ASI hazards at file boundaries. The line break before it matters: a `.min.js` can end in a `//` comment, which would swallow the `;`.
 
 ### JS source maps
 
@@ -168,12 +170,14 @@ Tests live in `tests/DragonBundles.Tests/`. Internal types are exposed via `Inte
 - `PathBundleTests` / `BundleAddressTests` — bundles named by a path (#79).
 - `PathBaseTests` — `TestServer` behind `UsePathBase("/myapp")`: tags, bundles, rewritten CSS urls and map sources all resolve under the base (#92).
 - `BundleTagsTests` — the `EmitIntegrity` × `EmitDataBundle` matrix, and the CDN markup (#139).
+- `CssImportsTests` — the warning for an `@import` bundling turns off, and `@import "x.css"` rebasing (ADR 0007).
 - `KeepCssUrlsTests` — `StyleBundleOptions.RebaseUrls` / `KeepUrlsIn` (#123).
 - `SourceRootTests` / `SourceRootResolutionTests` / `SourceFoldersFileProviderTests` — `BundlingOptions.SourceRoot`: reading, the served allow-list, what stays private (#122).
 - `BundleUrlsTests` / `DevelopmentBundleUrlsTests` — `IBundleUrls` under a PathBase: same URL and integrity as the tag
   helper, served bytes, Development builds on demand (#121).
 - `MissingBundleNameTests` / `MissingBundleNameAnalyzerTests` — a tag without `name`: the render-time exception, and
   DB0001 from a real `dotnet build` of a throwaway Razor project (#120).
+- `UnparsedFileTests` — sources NUglify can't parse: served as written, logged (ADR 0023).
 - `ScriptMapMinifierTests` / `SriHashTests` — the shared helpers both TFMs use.
 - `FolderOrderTests` — globs over `samples/Mvc5Site/Probes` resolve in the order the live host measured System.Web serving (#106).
 - `SampleParityTests` — `samples/CoreSite/wwwroot` holds the same files as `samples/Mvc5Site`.
