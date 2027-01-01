@@ -29,6 +29,11 @@ instead of `/legacyapp/Content/img/dragon.svg`.
   `/bundles/css/site.min.css`, becomes `url(../../css/img/bg.png)`. The browser resolves it against the bundle's URL,
   so it lands on the right file under any PathBase, or none. URLs the source wrote as root-absolute, protocol-relative,
   with a scheme, or as a fragment are still left exactly as written.
+- `@import "x.css"` is rewritten the same way as `@import url(x.css)` (added 2027-01-01). Bundling also turns off an
+  `@import` whose file comes after another with CSS rules: browsers ignore an `@import` after any other rule, as they did in a System.Web
+  bundle. `UseBundling` logs a warning that names the bundle and the file (`CssImports`). Moving the `@import` to the
+  top of the bundle would change which rules win, compared with what System.Web served, so it isn't done. net48 has no
+  logger, so it gets no warning.
 
 ## Consequences
 
