@@ -98,6 +98,31 @@ public class NUglifyTransformTests
         Assert.Null(ex);
     }
 
+    // ADR 0023: what doesn't parse is served as written, after a comment with the errors.
+    [Fact]
+    public void Transforms_ServeWhatDoesNotParse_AsWritten_AfterAComment()
+    {
+        const string js = "function a( { return 1 + ; }";
+        BundleResponse script = MakeResponse(js);
+        new NUglifyScriptTransform("app").Process(null!, script);
+        Assert.StartsWith("/* DragonBundles: ", script.Content);
+        Assert.EndsWith("*/\n" + js, script.Content);
+
+        const string css = ".a { color: red; margin: ; }";
+        BundleResponse style = MakeResponse(css);
+        new NUglifyStyleTransform().Process(null!, style);
+        Assert.StartsWith("/* DragonBundles: ", style.Content);
+        Assert.EndsWith("*/\n" + css, style.Content);
+    }
+
+    [Fact]
+    public void ParseErrorComment_CannotBeEndedByAMessage()
+    {
+        string comment = ParseErrorComment.For("/Scripts/a.js", [new NUglify.UglifyError { IsError = true, Message = "found */ alert(1)" }]);
+
+        Assert.Equal(comment.Length - "*/\n".Length, comment.IndexOf("*/", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void SourceMapStore_RoundTrips()
     {

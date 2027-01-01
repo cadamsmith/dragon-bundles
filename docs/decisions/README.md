@@ -30,3 +30,4 @@ System.Web, ASP.NET Core or a compiler actually behaves) shaped the code. Link t
 | [0020](0020-development-tags-render-the-readable-file.md) | ASP.NET Core Development tags render the readable `x.js` next to a listed `x.min.js`; the bundle and `Files` keep the listed file |
 | [0021](0021-cdn-script-bundles.md) | A script bundle's CDN copy and fallback are registration settings (`ScriptBundleOptions`, `UseCdn`), rendered as System.Web did unless the optional attributes are on |
 | [0022](0022-signed-release-provenance.md) | Releases attach the `.nupkg` and its SLSA Build Level 3 provenance, built and attested by the reusable `build-package.yml`; `GITHUB_TOKEN` stays read-only |
+| [0023](0023-unparsed-files-are-served-unminified.md) | A file NUglify can't parse is served unminified and reported: logged on ASP.NET Core, in a comment on net48 |
