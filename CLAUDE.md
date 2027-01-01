@@ -124,10 +124,10 @@ Internal types:
 
 Uses **NUglify** (`Uglify.Css` / `Uglify.Js`) on both TFMs.
 
+A file NUglify reports errors in is served as written, never as the code NUglify recovered, and reported: `ParseFailure` and its log message on ASP.NET Core, a `ParseErrorComment` before the file on net48 ([ADR 0023](docs/decisions/0023-unparsed-files-are-served-unminified.md)).
+
 - net10.0: called at startup in each provider's `BuildContent()`, reading from `env.WebRootPath`. Also re-triggered by file watching (non-Development only).
 - net48: called at request time by `System.Web.Optimization` via the `IBundleTransform` pipeline.
-
-A file NUglify reports errors in is served as written, never as the code NUglify recovered, and reported: `ParseFailure` and its log message on ASP.NET Core, a `ParseErrorComment` before the file on net48 ([ADR 0023](docs/decisions/0023-unparsed-files-are-served-unminified.md)).
 
 CSS files are preprocessed by `StyleBundleProvider.Rebase()` before concatenation (unless the bundle keeps that file's urls, ADR 0013): relative `url()` references are rewritten **relative to the bundle's URL** (not root-absolute) by the TFM-neutral `CssUrlRebaser`, so they resolve under any `PathBase`. net48 uses the same code via the `RebaseCssUrlTransform` item transform; never go back to System.Web's `CssRewriteUrlTransform`, which ignores IIS virtual directories. The tag helpers prefix `ViewContext.HttpContext.Request.PathBase` to every URL they render ([ADR 0007](docs/decisions/0007-pathbase-and-bundle-relative-css-urls.md)).
 
