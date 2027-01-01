@@ -143,15 +143,17 @@ abstract class BundleProvider<T>(IWebHostEnvironment env, BundleSourceRoot sourc
                     return;
                 }
             }
-            catch (IOException) when (!lastAttempt)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Source file locked or mid-replace; retry below.
-            }
-            catch (IOException)
-            {
-                // Out of attempts: keep the previous build until the next change.
-                _rebuildAttempts[bundle.Name] = 0;
-                return;
+                // Source file locked, mid-replace, or its permissions not set yet (UnauthorizedAccessException, which is
+                // not an IOException). This runs on a timer thread, so an exception that escaped would end the process.
+                if (lastAttempt)
+                {
+                    // Out of attempts: keep the previous build until the next change.
+                    logger.RebuildAbandoned(e, bundle.Name, _maxRebuildAttempts);
+                    _rebuildAttempts[bundle.Name] = 0;
+                    return;
+                }
             }
 
             _rebuildAttempts[bundle.Name] = attempt + 1;
