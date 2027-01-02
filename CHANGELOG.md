@@ -1,6 +1,6 @@
 # changelog
 
-## 0.9.2 (unreleased)
+## 0.9.2 (2027-01-02)
 
 ### changed
 - **NUglify 1.24.4 (was 1.24.2), now the minimum on every target.** It fixes JavaScript that came out broken:
