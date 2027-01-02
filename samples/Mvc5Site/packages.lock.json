@@ -67,8 +67,8 @@
       },
       "NUglify": {
         "type": "Transitive",
-        "resolved": "1.24.2",
-        "contentHash": "ghiKHVEXG2aUlxDNj+t8cLonCuUfRj+dqcRa3PLIyM4LfQNKPsz0T+5hWwmkGudMfsfGd2JDSkvCN2qGEfwMrg=="
+        "resolved": "1.24.4",
+        "contentHash": "caDL8ZwhsxAhy9RG+vMobkQvt1DZvedMLLKnhGeI5NltzJV5hzD72nSmWMSay9kH0ApG9Qkj3+GEi7eDmp1P+A=="
       },
       "WebGrease": {
         "type": "Transitive",
@@ -84,7 +84,7 @@
         "dependencies": {
           "Microsoft.AspNet.Mvc": "[5.0.0, )",
           "Microsoft.AspNet.Web.Optimization": "[1.1.3, )",
-          "NUglify": "[1.24.2, )",
+          "NUglify": "[1.24.4, )",
           "Newtonsoft.Json": "[13.0.1, )"
         }
       }

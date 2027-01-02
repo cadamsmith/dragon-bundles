@@ -1,5 +1,13 @@
 # changelog
 
+## 0.9.2 (unreleased)
+
+### changed
+- **NUglify 1.24.4 (was 1.24.2), now the minimum on every target.** It fixes JavaScript that came out broken:
+  `export var y = x` became a syntax error without NUglify reporting one, and a default value in a destructured arrow
+  function parameter could be lost. It also no longer overflows the stack, which ended the process, on a very long chain
+  of calls or operators. Such a file is now served as written and reported, like any other NUglify can't parse. (ADR 0023)
+
 ## 0.9.1 (2027-01-01)
 
 ### fixed
